@@ -2,6 +2,8 @@ package com.example.teammanagementapp
 
 import android.content.ContentValues
 import android.content.ContentValues.TAG
+import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -91,6 +93,16 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.UUID
+import android.os.Environment
+import android.provider.MediaStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 
 
 @RequiresApi(Build.VERSION_CODES.Q)
@@ -130,7 +142,13 @@ class TaskViewModel(val model: TeamManagementModel) : ViewModel() {
 
     var editing by mutableStateOf("-1")
 
-
+    fun uploadAttachmentAndSaveData(attachmentUri: Uri, attachment: AttachmentModel) {
+        viewModelScope.launch {
+            model.uploadAttachmentToFirebaseStorage(attachmentUri){ attachmentUrl ->
+                model.createAttachment(attachmentUrl, attachment)
+            }
+        }
+    }
 
     fun updateBasicTaskInfo(task: TaskModel, title : String, description:String, tag:String, exp:Instant? =null) {
         val timestamp = if (exp != null) {
@@ -208,19 +226,6 @@ class TaskViewModel(val model: TeamManagementModel) : ViewModel() {
         }
     }
 
-    fun addNewAttachment(task: TaskModel, attachment: ByteArray, name:String, type:String, person: String) {
-        val newComment = AttachmentModel(
-        )
-        viewModelScope.launch {
-            model.addAttachment(newComment).collect { result ->
-                if (result.isNotEmpty()) {
-                    Log.d(TAG, "assignes added successfully")
-                } else {
-                    Log.w(TAG, "Error updating task")
-                }
-            }
-        }
-    }
 
     fun addToHistory(task: TaskModel, type: TeamManagementModel.TaskActionType, data:String, person: String ="1") {
         val actionToAdd = TaskActionModel(
@@ -334,27 +339,61 @@ class TaskViewModel(val model: TeamManagementModel) : ViewModel() {
         }
     }
 
+    fun getFileExtensionFromMimeType(mimeType: String): String {
+        val mimeTypeMap = mapOf(
+            "image/jpeg" to "jpg",
+            "image/png" to "png",
+            "application/pdf" to "pdf",
+            "text/plain" to "txt",
+            // Aggiungi altri tipi MIME e le loro estensioni qui se necessario
+        )
+        return mimeTypeMap[mimeType] ?: "bin"
+    }
+    suspend fun downloadAndSaveFileToDownloads(context: Context, url: String, fileName: String, mimeType: String) {
+        withContext(Dispatchers.IO) {
+            val client = OkHttpClient()
+            val request = Request.Builder().url(url).build()
 
-//    @RequiresApi(Build.VERSION_CODES.Q)
-//    fun saveFileToDevice(context: Context, attachment: Attachment): Uri? {
-//        val contentValues = ContentValues().apply {
-//            put(MediaStore.MediaColumns.DISPLAY_NAME, attachment.text)
-//            put(MediaStore.MediaColumns.MIME_TYPE, attachment.type)
-//        }
-//
-//        val contentResolver = context.contentResolver
-//        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
-//
-//        uri?.let { targetUri ->
-//            contentResolver.openOutputStream(targetUri)?.use { outputStream ->
-//                outputStream.write(attachment.value)
-//                outputStream.flush()
-//                return targetUri
-//            }
-//        }
-//
-//        return null
-//    }
+            val fileExtension = getFileExtensionFromMimeType(mimeType)
+            val fullFileName = "$fileName.$fileExtension"
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("Unexpected code $response")
+
+                val inputStream: InputStream? = response.body?.byteStream()
+
+                val contentValues = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fullFileName)
+                    put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                }
+
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
+
+                uri?.let {
+                    resolver.openOutputStream(it).use { outputStream ->
+                        inputStream?.use { input ->
+                            outputStream?.use { output ->
+                                input.copyTo(output)
+                            }
+                        }
+                    }
+                } ?: throw IOException("Failed to create new MediaStore record.")
+            }
+        }
+    }
+
+    fun saveFileToDevice(context: Context, attachment: AttachmentModel) {
+        val url = attachment.content
+        val fileName = attachment.documentName // Use the document name
+        val fileType = attachment.fileType // Use the file type
+
+
+        viewModelScope.launch {
+            downloadAndSaveFileToDownloads(context, url, fileName, fileType)
+        }
+    }
 
     fun resetEditField(){
         setEditTitleValue("")
@@ -765,15 +804,19 @@ fun TaskDetails(vm:TaskViewModel, task: TaskModel, setDefault:()->Unit, setEdit:
     }
 }
 
+@OptIn(ExperimentalPermissionsApi::class)
 @RequiresApi(Build.VERSION_CODES.Q)
 @Composable
 fun AttachSection(vm:TaskViewModel, task: TaskModel, taskAttachments: List<AttachmentModel>, allPeople: List<PersonModel>) {
     var showAttachDialog by remember { mutableStateOf(false) }
-    var selectedDocument: ByteArray? by remember { mutableStateOf(null) }
-    var selectedPath: String? by remember { mutableStateOf(null) }
+    var selectedDocument: String? by remember { mutableStateOf(null) }
+    var selectedPath: Uri? by remember { mutableStateOf(null) }
     var selectedFileType: String? by remember { mutableStateOf(null) }
     val context= LocalContext.current
     val myProfile by vm.myProfile.collectAsState()
+    val permissionState = rememberPermissionState(
+    android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+    )
 
 
     Column(
@@ -813,12 +856,17 @@ fun AttachSection(vm:TaskViewModel, task: TaskModel, taskAttachments: List<Attac
                             )
                             Row {
                                 Text(
-                                    text = "" + allPeople.first({it.id==attachment.personId}).nickName,
+                                    text = "" + attachment.documentName,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Icon(imageVector = Icons.Default.Download, contentDescription = "download", modifier = Modifier.clickable {
- //                                   vm.saveFileToDevice(context,attachment)
+                                    if (permissionState.status.isGranted) {
+                                        vm.saveFileToDevice(context, attachment)
+                                    } else {
+                                        println("QUIIIIDje "+ permissionState.status)
+                                        permissionState.launchPermissionRequest()
+                                    }
                                 })
                             }
                             
@@ -883,13 +931,19 @@ fun AttachSection(vm:TaskViewModel, task: TaskModel, taskAttachments: List<Attac
                     showAttachDialog = false
                 },
                 onConfirm = {
-                    selectedDocument?.let { document ->
-                        selectedPath?.let { path ->
-                            selectedFileType?.let { fileType ->
-                                vm.addNewAttachment(task, document, path, fileType, myProfile.id)
+                    selectedPath?.let {
+                        selectedDocument?.let {
+                            it1 -> selectedFileType?.let {
+                                it2 -> AttachmentModel(id = UUID.randomUUID().toString(), taskId = task.id, personId = myProfile.id, documentName = it1, fileType = it2, loadedDate = Timestamp.now()) } }
+                            ?.let { it3 ->
+                                vm.uploadAttachmentAndSaveData(it,
+                                    it3
+                                )
                             }
-                        }
                     }
+
+                    selectedDocument= null // Reset selected document
+                    selectedPath=null
                     showAttachDialog = false
                 })
         }
@@ -1290,9 +1344,9 @@ fun TaskEdit(vm:TaskViewModel, task: TaskModel, setDefault: () -> Unit, setEdit:
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun MyDocumentUploadDialog(
-    selectedDocument: ByteArray?,
-    selectedPath: String?,
-    onDocumentSelected: (ByteArray, String, String) -> Unit,
+    selectedDocument: String?,
+    selectedPath: Uri?,
+    onDocumentSelected: (String, Uri, String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1302,19 +1356,13 @@ fun MyDocumentUploadDialog(
         if (uri != null) {
             var selectedFileType:String = ""
             val contentResolver = context.contentResolver
-            val inputStream = contentResolver.openInputStream(uri)
             contentResolver?.getType(uri)?.let { fileType ->
                 // Hai ottenuto il tipo di file, ad esempio "image/jpeg", "application/pdf", ecc.
                 selectedFileType = fileType
             }
 
-            var documentValue: ByteArray? = null
-            inputStream?.use { input ->
-                // Leggi tutti i byte dallo stream di input
-                documentValue =  input.readBytes()
-            }
             val documentName = uri.lastPathSegment ?: "Documento sconosciuto"
-            documentValue?.let { onDocumentSelected(it, documentName, selectedFileType) }
+            onDocumentSelected(documentName, uri, selectedFileType)
         }
     }
     val filePermissionState = rememberPermissionState(
@@ -1333,10 +1381,10 @@ fun MyDocumentUploadDialog(
         },
         text = {
             Column {
-                if (selectedPath != null) {
+                if (selectedDocument != null) {
                     Row (modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically){
                         Text(
-                            text = "Selected document: $selectedPath",
+                            text = "Selected document: $selectedDocument",
                             textAlign = TextAlign.Center
                         )
                         Icon(imageVector = Icons.Default.UploadFile, contentDescription = "Load", modifier = Modifier.clickable { activityLauncher.launch("*/*") })

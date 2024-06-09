@@ -9,6 +9,7 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,6 +93,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import coil.compose.rememberAsyncImagePainter
+import coil.compose.rememberImagePainter
+import coil.request.ImageRequest
 import com.example.teammanagementapp.models.PersonModel
 import com.example.teammanagementapp.models.ReviewModel
 import com.example.teammanagementapp.models.TaskModel
@@ -149,6 +153,20 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
     val me = model.curr_profile
 
 
+    fun uploadPersonImageAndSaveData(imageUri: Uri, person: PersonModel) {
+        viewModelScope.launch {
+            model.uploadImageToFirebaseStorage(imageUri){ imageUrl ->
+                model.savePersonWithImage(person, imageUrl)
+            }
+        }
+    }
+    fun setImageNull(person: PersonModel) {
+        viewModelScope.launch {
+            model.setPersonImageNull(person)
+        }
+    }
+
+
     var isEditing by mutableStateOf(false)
 
     var ly by mutableStateOf(Layouts.Default)
@@ -198,8 +216,11 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
     fun camera(){
         ly = Layouts.Camera
     }
-    fun setImage(newImage: Uri?){
-        imageUri = newImage
+    fun setImage(newImage: Uri?, me:PersonModel){
+        if (newImage != null) {
+            uploadPersonImageAndSaveData(newImage, me)
+        }
+
     }
 
     var nickName by mutableStateOf("Carlo")
@@ -1115,14 +1136,20 @@ fun ProfileInitials(vm: ProfileViewModel = viewModel(), modifier: Modifier, myPr
 @SuppressLint("ResourceType")
 @Composable
 fun ProfileImage(vm: ProfileViewModel, modifier: Modifier, myProfile: PersonModel) {
-    if (vm.imageUri != null) {
+    val painter =
+        rememberAsyncImagePainter(
+            ImageRequest.Builder(LocalContext.current).data(data = myProfile.image).apply(block = fun ImageRequest.Builder.() {
+                crossfade(true)
+            }).build()
+        )
+    if (myProfile.image != "") {
         Box(modifier = modifier
             .aspectRatio(1f)
             .clip(CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            AsyncImage(
-                model = vm.imageUri,
+            Image(
+                painter = painter,
                 contentDescription = "Profile Image",
                 modifier = Modifier.fillMaxWidth(),
                 contentScale = ContentScale.Crop,
@@ -1146,6 +1173,7 @@ fun ImageEdit(vm: ProfileViewModel = viewModel(), modifier: Modifier, myProfile:
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
 @Composable
 fun BottomSheetMenu(vm: ProfileViewModel = viewModel()) {
+    val me by  vm.me.collectAsState()
     val sheetState = rememberModalBottomSheetState()
     var showBottomSheet by remember { mutableStateOf(false) }
     // Camera permission state, if granted or not
@@ -1157,7 +1185,7 @@ fun BottomSheetMenu(vm: ProfileViewModel = viewModel()) {
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        vm.setImage(uri)
+        vm.setImage(uri, me)
     }
     Box(){
         Icon(
@@ -1217,8 +1245,8 @@ fun BottomSheetMenu(vm: ProfileViewModel = viewModel()) {
                 Row (modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
-                        if (vm.imageUri != null) {
-                            vm.setImage(null)
+                        if (me.image != "") {
+                            vm.setImageNull(me)
                             vm.setColorProfileValue()
                         }
                     }){
