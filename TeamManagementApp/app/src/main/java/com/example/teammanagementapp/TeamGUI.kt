@@ -255,6 +255,7 @@ fun TeamCard(
 @Composable
 fun ShowTeamDetails(team: Team, action: Actions, vm: TeamsViewModel) {
     val curr_profile by vm.curr_profile.collectAsState()
+    val allPeople by vm.people.collectAsState(initial = listOf())
     Column(
         modifier = Modifier
             .padding(16.dp, top = 0.dp)
@@ -320,6 +321,7 @@ fun ShowTeamDetails(team: Team, action: Actions, vm: TeamsViewModel) {
                         },
                     verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.size(8.dp))
+
                     ImagePic(member.profile, modifier = Modifier.size(32.dp))
                     Spacer(modifier = Modifier.size(16.dp))
                     Column {
@@ -528,6 +530,7 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
 @SuppressLint("ResourceType")
 @Composable
 fun ImagePic(value: Displayable, modifier: Modifier = Modifier) {
+    println("IMAGEEE"+ value.image)
     if (value.image != null) {
         Box(modifier = modifier
             .clip(CircleShape),

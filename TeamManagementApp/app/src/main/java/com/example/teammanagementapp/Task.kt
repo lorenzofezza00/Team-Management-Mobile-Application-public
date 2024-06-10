@@ -99,8 +99,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 
@@ -776,14 +774,16 @@ fun TaskDetails(vm:TaskViewModel, task: TaskModel, setDefault:()->Unit, setEdit:
                     else{
                         Row {
                             for (person in taskAssignees){
-                                AsyncImage(
-                                    model = vm.getImageFromNick(person.personId)?.let { LocalContext.current.resources.getDrawable(it, null) },
-                                    contentDescription = "Profile Image",
-                                    modifier = Modifier
-                                        .size(width = 24.dp, height = 24.dp)
-                                        .clip(shape = CircleShape),
-                                    contentScale = ContentScale.Crop,
-                                )
+                                ProfileImage(modifier = Modifier.size(width = 24.dp, height = 24.dp).clip(shape = CircleShape), myProfile = allPeople.first { it.id == person.personId })
+
+//                                AsyncImage(
+//                                    model = vm.getImageFromNick(person.personId)?.let { LocalContext.current.resources.getDrawable(it, null) },
+//                                    contentDescription = "Profile Image",
+//                                    modifier = Modifier
+//                                        .size(width = 24.dp, height = 24.dp)
+//                                        .clip(shape = CircleShape),
+//                                    contentScale = ContentScale.Crop,
+//                                )
                             }
                         }
                     }
@@ -1297,14 +1297,15 @@ fun TaskEdit(vm:TaskViewModel, task: TaskModel, setDefault: () -> Unit, setEdit:
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ){
-                                                AsyncImage(
-                                                    model = vm.getImageFromNick(person.personId)?.let { LocalContext.current.resources.getDrawable(it, null) },
-                                                    contentDescription = "Profile Image",
-                                                    modifier = Modifier
-                                                        .size(width = 24.dp, height = 24.dp)
-                                                        .clip(shape = CircleShape),
-                                                    contentScale = ContentScale.Crop,
-                                                )
+                                                ProfileImage(modifier = Modifier.size(width = 24.dp, height = 24.dp).clip(shape = CircleShape), myProfile = allPeople.first { it.id == person.personId })
+//                                                AsyncImage(
+//                                                    model = vm.getImageFromNick(person.personId)?.let { LocalContext.current.resources.getDrawable(it, null) },
+//                                                    contentDescription = "Profile Image",
+//                                                    modifier = Modifier
+//                                                        .size(width = 24.dp, height = 24.dp)
+//                                                        .clip(shape = CircleShape),
+//                                                    contentScale = ContentScale.Crop,
+//                                                )
                                                 Text(text = allPeople.first({it.id==person.personId}).nickName)
                                                 Checkbox(checked = (isPresent), onCheckedChange = { checked ->
                                                         if (checked) {

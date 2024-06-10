@@ -74,6 +74,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -92,9 +93,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
 import coil.compose.rememberAsyncImagePainter
-import coil.compose.rememberImagePainter
 import coil.request.ImageRequest
 import com.example.teammanagementapp.models.PersonModel
 import com.example.teammanagementapp.models.ReviewModel
@@ -102,6 +101,7 @@ import com.example.teammanagementapp.models.TaskModel
 import com.example.teammanagementapp.models.TaskPersonModel
 import com.example.teammanagementapp.models.TeamModel
 import com.example.teammanagementapp.models.TeamPersonModel
+import com.example.teammanagementapp.utils.colorFromHex
 import com.example.teammanagementapp.utils.extractInitials
 import com.example.teammanagementapp.utils.getRandomColor
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -537,7 +537,7 @@ fun RowLayout(vm: ProfileViewModel, myTeams:List<TeamPersonModel>, myProfile:Per
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(modifier = Modifier.width(16.dp))
-        if(vm.ly==Layouts.Default) ProfileImage(vm, Modifier.weight(1/3f), myProfile) else ImageEdit(vm, Modifier.weight(1/3f), myProfile)
+        if(vm.ly==Layouts.Default) ProfileImage( Modifier.weight(1/3f), myProfile) else ImageEdit(vm, Modifier.weight(1/3f), myProfile)
         Spacer(modifier = Modifier.width(16.dp))
         if(vm.ly==Layouts.Default) ProfileDisplay( Modifier.weight(2/3f), vm, myTeams, myProfile, myTasks, myReviews, allTeams, taskDetails) else ProfileEdit( Modifier.weight(2/3f),vm, myTeams, myProfile, myTasks)
         Spacer(modifier = Modifier.width(16.dp))
@@ -553,7 +553,7 @@ fun ColumnLayout(vm: ProfileViewModel, myTeams:List<TeamPersonModel>, myProfile:
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if(vm.ly==Layouts.Default) ProfileImage(vm, Modifier.weight(1/3f), myProfile) else ImageEdit(vm, Modifier.weight(1/3f), myProfile)
+        if(vm.ly==Layouts.Default) ProfileImage(Modifier.weight(1/3f), myProfile) else ImageEdit(vm, Modifier.weight(1/3f), myProfile)
         if(vm.ly==Layouts.Default) ProfileDisplay( Modifier.weight(2/3f), vm, myTeams, myProfile, myTasks, myReviews, allTeams, taskDetails) else ProfileEdit( Modifier.weight(2/3f), vm, myTeams, myProfile, myTasks)
     }
 }
@@ -1114,18 +1114,24 @@ fun ProfileEdit(modifier: Modifier, vm: ProfileViewModel = viewModel(), myTeams:
 
 
 @Composable
-fun ProfileInitials(vm: ProfileViewModel = viewModel(), modifier: Modifier, myProfile: PersonModel){
+fun ProfileInitials( modifier: Modifier, myProfile: PersonModel){
     val initials = extractInitials(myProfile.name + " " + myProfile.surname)
+    var textSize by remember { mutableStateOf(16.sp) }
     Box(
         modifier = modifier
             .aspectRatio(1f)
             .clip(CircleShape)
-            .background(color = vm.colorProfile),
-        contentAlignment = Alignment.Center
+            .onSizeChanged { size ->
+                val minSize = size.width.coerceAtMost(size.height)
+                textSize = (minSize / 6).sp
+            }
+            .background(color = if (myProfile.color!="")colorFromHex(myProfile.color) else Color(0xFFDB4437)),
+        contentAlignment = Alignment.Center,
+
     ) {
         Text(
             text = initials,
-            style = TextStyle(fontSize = 50.sp),
+            style = TextStyle(fontSize = textSize),
             textAlign = TextAlign.Center,
             color = Color.White
         )
@@ -1135,7 +1141,7 @@ fun ProfileInitials(vm: ProfileViewModel = viewModel(), modifier: Modifier, myPr
 
 @SuppressLint("ResourceType")
 @Composable
-fun ProfileImage(vm: ProfileViewModel, modifier: Modifier, myProfile: PersonModel) {
+fun ProfileImage( modifier: Modifier, myProfile: PersonModel) {
     val painter =
         rememberAsyncImagePainter(
             ImageRequest.Builder(LocalContext.current).data(data = myProfile.image).apply(block = fun ImageRequest.Builder.() {
@@ -1157,14 +1163,14 @@ fun ProfileImage(vm: ProfileViewModel, modifier: Modifier, myProfile: PersonMode
         }
     }
     else {
-        ProfileInitials(vm, modifier, myProfile)
+        ProfileInitials( modifier, myProfile)
     }
 }
 
 @Composable
 fun ImageEdit(vm: ProfileViewModel = viewModel(), modifier: Modifier, myProfile: PersonModel) {
     Box(modifier = modifier.aspectRatio(1f), contentAlignment = Alignment.BottomEnd){
-        ProfileImage(vm, modifier, myProfile)
+        ProfileImage(modifier, myProfile)
         BottomSheetMenu(vm)
     }
 }
