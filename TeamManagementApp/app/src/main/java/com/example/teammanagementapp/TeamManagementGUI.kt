@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -94,7 +95,7 @@ fun TeamManagementGUI (
 ) {
 
     val dbPerson by vmTeams.getPerson().collectAsState(initial = listOf())
-    vmTeams.setCurrProfile(dbPerson, "0")
+    vmTeams.setCurrProfile(dbPerson, "2")
 
     val currProfile by vmTeams.curr_profile.collectAsState()
 
@@ -120,7 +121,7 @@ fun TeamManagementGUI (
                 description = it.first.description,
                 category = it.first.category,
                 color = stringToColor(it.first.color),
-                image = null,
+                image = it.first.image.toUri(),
                 invitation_link = it.first.invitation_link,
                 creation_date = it.first.creation_date,
                 state = TeamState.Default,
@@ -129,7 +130,7 @@ fun TeamManagementGUI (
                         Profile(it.second.id,
                             it.second.nickName,
                             stringToColor(it.second.color),
-                            null),
+                            if (it.second.image!="")it.second.image.toUri() else null),
                         Role.fromDisplayName(it.first.role)
                     )
                 }.toSet().toList())

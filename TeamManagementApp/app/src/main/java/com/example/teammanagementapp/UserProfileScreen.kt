@@ -9,6 +9,7 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +74,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -91,13 +93,15 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
+import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
 import com.example.teammanagementapp.models.PersonModel
 import com.example.teammanagementapp.models.ReviewModel
 import com.example.teammanagementapp.models.TaskModel
 import com.example.teammanagementapp.models.TaskPersonModel
 import com.example.teammanagementapp.models.TeamModel
 import com.example.teammanagementapp.models.TeamPersonModel
+import com.example.teammanagementapp.utils.colorFromHex
 import com.example.teammanagementapp.utils.extractInitials
 import com.example.teammanagementapp.utils.getRandomColor
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -149,6 +153,20 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
     val me = model.curr_profile
 
 
+    fun uploadPersonImageAndSaveData(imageUri: Uri, person: PersonModel) {
+        viewModelScope.launch {
+            model.uploadImageToFirebaseStorage(imageUri){ imageUrl ->
+                model.savePersonWithImage(person, imageUrl)
+            }
+        }
+    }
+    fun setImageNull(person: PersonModel) {
+        viewModelScope.launch {
+            model.setPersonImageNull(person)
+        }
+    }
+
+
     var isEditing by mutableStateOf(false)
 
     var ly by mutableStateOf(Layouts.Default)
@@ -198,8 +216,11 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
     fun camera(){
         ly = Layouts.Camera
     }
-    fun setImage(newImage: Uri?){
-        imageUri = newImage
+    fun setImage(newImage: Uri?, me:PersonModel){
+        if (newImage != null) {
+            uploadPersonImageAndSaveData(newImage, me)
+        }
+
     }
 
     var nickName by mutableStateOf("Carlo")
@@ -516,7 +537,7 @@ fun RowLayout(vm: ProfileViewModel, myTeams:List<TeamPersonModel>, myProfile:Per
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(modifier = Modifier.width(16.dp))
-        if(vm.ly==Layouts.Default) ProfileImage(vm, Modifier.weight(1/3f), myProfile) else ImageEdit(vm, Modifier.weight(1/3f), myProfile)
+        if(vm.ly==Layouts.Default) ProfileImage( Modifier.weight(1/3f), myProfile) else ImageEdit(vm, Modifier.weight(1/3f), myProfile)
         Spacer(modifier = Modifier.width(16.dp))
         if(vm.ly==Layouts.Default) ProfileDisplay( Modifier.weight(2/3f), vm, myTeams, myProfile, myTasks, myReviews, allTeams, taskDetails) else ProfileEdit( Modifier.weight(2/3f),vm, myTeams, myProfile, myTasks)
         Spacer(modifier = Modifier.width(16.dp))
@@ -532,7 +553,7 @@ fun ColumnLayout(vm: ProfileViewModel, myTeams:List<TeamPersonModel>, myProfile:
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if(vm.ly==Layouts.Default) ProfileImage(vm, Modifier.weight(1/3f), myProfile) else ImageEdit(vm, Modifier.weight(1/3f), myProfile)
+        if(vm.ly==Layouts.Default) ProfileImage(Modifier.weight(1/3f), myProfile) else ImageEdit(vm, Modifier.weight(1/3f), myProfile)
         if(vm.ly==Layouts.Default) ProfileDisplay( Modifier.weight(2/3f), vm, myTeams, myProfile, myTasks, myReviews, allTeams, taskDetails) else ProfileEdit( Modifier.weight(2/3f), vm, myTeams, myProfile, myTasks)
     }
 }
@@ -1093,18 +1114,24 @@ fun ProfileEdit(modifier: Modifier, vm: ProfileViewModel = viewModel(), myTeams:
 
 
 @Composable
-fun ProfileInitials(vm: ProfileViewModel = viewModel(), modifier: Modifier, myProfile: PersonModel){
+fun ProfileInitials( modifier: Modifier, myProfile: PersonModel){
     val initials = extractInitials(myProfile.name + " " + myProfile.surname)
+    var textSize by remember { mutableStateOf(16.sp) }
     Box(
         modifier = modifier
             .aspectRatio(1f)
             .clip(CircleShape)
-            .background(color = vm.colorProfile),
-        contentAlignment = Alignment.Center
+            .onSizeChanged { size ->
+                val minSize = size.width.coerceAtMost(size.height)
+                textSize = (minSize / 6).sp
+            }
+            .background(color = if (myProfile.color!="")colorFromHex(myProfile.color) else Color(0xFFDB4437)),
+        contentAlignment = Alignment.Center,
+
     ) {
         Text(
             text = initials,
-            style = TextStyle(fontSize = 50.sp),
+            style = TextStyle(fontSize = textSize),
             textAlign = TextAlign.Center,
             color = Color.White
         )
@@ -1114,15 +1141,21 @@ fun ProfileInitials(vm: ProfileViewModel = viewModel(), modifier: Modifier, myPr
 
 @SuppressLint("ResourceType")
 @Composable
-fun ProfileImage(vm: ProfileViewModel, modifier: Modifier, myProfile: PersonModel) {
-    if (vm.imageUri != null) {
+fun ProfileImage( modifier: Modifier, myProfile: PersonModel) {
+    val painter =
+        rememberAsyncImagePainter(
+            ImageRequest.Builder(LocalContext.current).data(data = myProfile.image).apply(block = fun ImageRequest.Builder.() {
+                crossfade(true)
+            }).build()
+        )
+    if (myProfile.image != "") {
         Box(modifier = modifier
             .aspectRatio(1f)
             .clip(CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            AsyncImage(
-                model = vm.imageUri,
+            Image(
+                painter = painter,
                 contentDescription = "Profile Image",
                 modifier = Modifier.fillMaxWidth(),
                 contentScale = ContentScale.Crop,
@@ -1130,14 +1163,14 @@ fun ProfileImage(vm: ProfileViewModel, modifier: Modifier, myProfile: PersonMode
         }
     }
     else {
-        ProfileInitials(vm, modifier, myProfile)
+        ProfileInitials( modifier, myProfile)
     }
 }
 
 @Composable
 fun ImageEdit(vm: ProfileViewModel = viewModel(), modifier: Modifier, myProfile: PersonModel) {
     Box(modifier = modifier.aspectRatio(1f), contentAlignment = Alignment.BottomEnd){
-        ProfileImage(vm, modifier, myProfile)
+        ProfileImage(modifier, myProfile)
         BottomSheetMenu(vm)
     }
 }
@@ -1146,6 +1179,7 @@ fun ImageEdit(vm: ProfileViewModel = viewModel(), modifier: Modifier, myProfile:
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
 @Composable
 fun BottomSheetMenu(vm: ProfileViewModel = viewModel()) {
+    val me by  vm.me.collectAsState()
     val sheetState = rememberModalBottomSheetState()
     var showBottomSheet by remember { mutableStateOf(false) }
     // Camera permission state, if granted or not
@@ -1157,7 +1191,7 @@ fun BottomSheetMenu(vm: ProfileViewModel = viewModel()) {
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        vm.setImage(uri)
+        vm.setImage(uri, me)
     }
     Box(){
         Icon(
@@ -1217,8 +1251,8 @@ fun BottomSheetMenu(vm: ProfileViewModel = viewModel()) {
                 Row (modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
-                        if (vm.imageUri != null) {
-                            vm.setImage(null)
+                        if (me.image != "") {
+                            vm.setImageNull(me)
                             vm.setColorProfileValue()
                         }
                     }){

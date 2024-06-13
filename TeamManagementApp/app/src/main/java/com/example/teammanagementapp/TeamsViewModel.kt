@@ -103,6 +103,8 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
     val curr_profile: StateFlow<PersonModel> = model.curr_profile
 
     val teams = model.teams
+    val people = model.getPersons()
+
 
     fun setTeams(value: List<Team>) = model.setTeams(value)
 

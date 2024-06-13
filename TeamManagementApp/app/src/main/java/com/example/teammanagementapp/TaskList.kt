@@ -246,7 +246,7 @@ class TaskScreenViewModel(val model:TeamManagementModel): ViewModel() {
         }
     }
 
-    fun addToHistory(task: TaskModel, type: TeamManagementModel.TaskActionType, data:String, personId:String = "WbuJukWBbRGFOFOOkdP1") {
+    fun addToHistory(task: TaskModel, type: TeamManagementModel.TaskActionType, data:String, personId:String) {
         val actionToAdd = TaskActionModel(
             UUID.randomUUID().toString(),
             task.id,

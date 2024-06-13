@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.FlipCameraAndroid
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,10 +42,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.teammanagementapp.models.PersonModel
 
 
 @Composable
 fun CameraPreviewScreen(vm: ProfileViewModel = viewModel(factory = Factory(LocalContext.current))) {
+    val me by vm.me.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     val preview = Preview.Builder().build()
@@ -80,7 +84,12 @@ fun CameraPreviewScreen(vm: ProfileViewModel = viewModel(factory = Factory(Local
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    0.dp, if (isScreenWide) { 16.dp } else{ 64.dp }),
+                    0.dp, if (isScreenWide) {
+                        16.dp
+                    } else {
+                        64.dp
+                    }
+                ),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -96,7 +105,7 @@ fun CameraPreviewScreen(vm: ProfileViewModel = viewModel(factory = Factory(Local
             )
             Spacer(modifier = Modifier.width(64.dp))
             Box (modifier = Modifier.clickable {
-                captureImage(vm, imageCapture, context)
+                captureImage(vm, imageCapture, context, me)
                 vm.edit()
             }) {
                 CameraButton()
@@ -137,7 +146,7 @@ fun CameraButton() {
     }
 }
 
-private fun captureImage(vm: ProfileViewModel, imageCapture: ImageCapture, context: Context) {
+private fun captureImage(vm: ProfileViewModel, imageCapture: ImageCapture, context: Context, me:PersonModel) {
     val name = "ProfileImage.jpeg"
     val contentValues = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -162,7 +171,7 @@ private fun captureImage(vm: ProfileViewModel, imageCapture: ImageCapture, conte
         object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
                 // to display the image just taken
-                vm.setImage(outputFileResults.savedUri)
+                vm.setImage(outputFileResults.savedUri, me)
                 println("Successs")
             }
 

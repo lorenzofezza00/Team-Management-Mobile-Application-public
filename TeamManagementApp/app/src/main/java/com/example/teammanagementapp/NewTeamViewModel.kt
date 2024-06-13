@@ -8,6 +8,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.teammanagementapp.models.TeamModel
@@ -66,9 +67,19 @@ abstract class BaseTeamViewModel(val model: TeamManagementModel) : ViewModel() {
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
+    fun uploadTeamImageAndSaveData(imageUri: Uri) {
+        viewModelScope.launch {
+            model.uploadImageToFirebaseStorage(imageUri){ imageUrl ->
+                setTeamImage( imageUrl.toUri())
+            }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
     fun setTeamImage(value: Uri?) {
         image.value = value
     }
+
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun setTeamColor(value: Color) {

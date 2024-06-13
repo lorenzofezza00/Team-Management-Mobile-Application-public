@@ -142,7 +142,9 @@ fun ChangeImage(vm: NewTeamViewModel, modifier: Modifier) {
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        vm.setTeamImage(uri)
+        if (uri != null) {
+            vm.uploadTeamImageAndSaveData(uri)
+        }
     }
     Column(
         modifier = modifier.padding(16.dp)

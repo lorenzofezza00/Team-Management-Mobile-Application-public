@@ -69,7 +69,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewModelScope
+import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
+import co.yml.charts.common.extensions.isNotNull
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -267,6 +269,7 @@ fun TeamCard(
 @Composable
 fun ShowTeamDetails(team: Team, action: Actions, vm: TeamsViewModel) {
     val curr_profile by vm.curr_profile.collectAsState()
+    val allPeople by vm.people.collectAsState(initial = listOf())
     Column(
         modifier = Modifier
             .padding(16.dp, top = 0.dp)
@@ -332,6 +335,7 @@ fun ShowTeamDetails(team: Team, action: Actions, vm: TeamsViewModel) {
                         },
                     verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.size(8.dp))
+
                     ImagePic(member.profile, modifier = Modifier.size(32.dp))
                     Spacer(modifier = Modifier.size(16.dp))
                     Column {
@@ -542,7 +546,9 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
 @SuppressLint("ResourceType")
 @Composable
 fun ImagePic(value: Displayable, modifier: Modifier = Modifier) {
-    if (value.image != null) {
+    println("IMAGEEE"+ value.image)
+    val image = if (value.image=="null".toUri())  null else value.image
+    if (image.isNotNull()) {
         Box(modifier = modifier
             .clip(CircleShape),
             contentAlignment = Alignment.Center

@@ -31,3 +31,9 @@ fun getRandomColor(): Color {
     val randomIndex = Random.nextInt(colors.size)
     return colors[randomIndex]
 }
+
+fun colorFromHex(hex: String): Color {
+    val colorHex = hex.removePrefix("0x")
+    val colorLong = colorHex.toLong(16)
+    return Color(colorLong)
+}
