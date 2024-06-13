@@ -57,7 +57,7 @@ fun copyInviteLink(context: Context, inviteLink: String) {
     clipboardManager.setPrimaryClip(clip)
 }
 
-@RequiresApi(Build.VERSION_CODES.O)
+@RequiresApi(Build.VERSION_CODES.Q)
 @Composable
 fun NewTeam(vm: NewTeamViewModel = viewModel(factory = Factory(LocalContext.current))){
     val configuration = LocalConfiguration.current
@@ -141,7 +141,9 @@ fun ChangeImage(vm: NewTeamViewModel, modifier: Modifier) {
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        vm.setTeamImage(uri)
+        if (uri != null) {
+            vm.uploadTeamImageAndSaveData(uri)
+        }
     }
     Column(
         modifier = modifier.padding(16.dp)

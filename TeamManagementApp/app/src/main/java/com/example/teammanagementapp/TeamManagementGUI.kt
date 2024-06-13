@@ -119,7 +119,7 @@ fun TeamManagementGUI (
                 description = it.first.description,
                 category = it.first.category,
                 color = stringToColor(it.first.color),
-                image = null,
+                image = it.first.image.toUri(),
                 invitation_link = it.first.invitation_link,
                 creation_date = it.first.creation_date,
                 state = TeamState.Default,

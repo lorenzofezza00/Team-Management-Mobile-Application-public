@@ -504,8 +504,6 @@ fun TaskPreview( task:TaskModel,vm:TaskViewModel = viewModel(factory = Factory(L
     }
     if (vm.editing==task.id) setEdit()
 
-//    val trigger =vm.trigger
-//    if (trigger)
     when (layout) {
         TeamManagementModel.TaskLayouts.Default -> TaskDetails(vm, task, { setDefault() }, { setEdit() }, teamPeople, taskAssignees, taskAttachments, tasksComments, taskActions, allPeople)
         TeamManagementModel.TaskLayouts.Edit ->TaskEdit(vm, task, { setDefault() }, { setEdit() }, teamPeople, taskAssignees, taskAttachments, tasksComments, taskActions, allPeople)

@@ -67,7 +67,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
+import co.yml.charts.common.extensions.isNotNull
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import java.util.UUID
@@ -531,7 +533,8 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
 @Composable
 fun ImagePic(value: Displayable, modifier: Modifier = Modifier) {
     println("IMAGEEE"+ value.image)
-    if (value.image != null) {
+    val image = if (value.image=="null".toUri())  null else value.image
+    if (image.isNotNull()) {
         Box(modifier = modifier
             .clip(CircleShape),
             contentAlignment = Alignment.Center

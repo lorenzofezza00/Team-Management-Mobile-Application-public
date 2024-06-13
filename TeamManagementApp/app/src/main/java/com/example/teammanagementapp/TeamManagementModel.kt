@@ -567,14 +567,11 @@ class TeamManagementModel(val context: Context) {
     // Teams management
     fun getTeams() = callbackFlow<List<TeamModel>> {
         teamRef
-            .get()
-            .addOnSuccessListener { res ->
-                for (document in res) {
-                    Log.d("Team", "${document.id} => ${document.data}")
+            .addSnapshotListener{
+                    r,e ->
+                if (r!=null){
+                    trySend(createMessage(r))
                 }
-                trySend(
-                    createMessage(res)
-                )
             }
         awaitClose()
     }
@@ -810,11 +807,11 @@ class TeamManagementModel(val context: Context) {
 
     fun getTeamPerson() = callbackFlow<List<TeamPersonModel>> {
         teamPersonRef
-            .get()
-            .addOnSuccessListener { res ->
-                trySend(
-                    createMessage(res)
-                )
+            .addSnapshotListener{
+                    r,e ->
+                if (r!=null){
+                    trySend(createMessage(r))
+                }
             }
         awaitClose()
     }
