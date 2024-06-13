@@ -4,6 +4,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.example.teammanagementapp.login.GoogleSignInManager
+import com.example.teammanagementapp.login.LoginScreen
 import com.example.teammanagementapp.models.PersonModel
 import com.example.teammanagementapp.models.TeamModel
 import com.example.teammanagementapp.models.TeamPersonModel
@@ -74,6 +77,20 @@ suspend fun populateFirestoreDB() {
 }
 
 class MainActivity : ComponentActivity() {
+
+    private lateinit var googleSignInManager: GoogleSignInManager
+
+
+    private val signInLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        googleSignInManager.handleSignInResult(result.data) { success ->
+            if (success) {
+                // Handle successful sign-in
+            } else {
+                // Handle sign-in failure
+            }
+        }
+    }
+
     @RequiresApi(Build.VERSION_CODES.Q)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -537,6 +554,7 @@ val teamPerson2 = hashMapOf(
                     }
             }
 */
+        googleSignInManager = GoogleSignInManager(this)
         setContent {
             TeamManagementAppTheme {
                 // A surface container using the 'background' color from the theme
@@ -545,7 +563,17 @@ val teamPerson2 = hashMapOf(
                     color = MaterialTheme.colorScheme.background
                 ) {
                     //Greeting("Android")
-                    TeamManagementGUI()
+                    //TeamManagementGUI()
+                    if(
+                        googleSignInManager
+                            .firebaseAuth
+                            .currentUser == null
+                    )
+                    LoginScreen(onGoogleSignInClick = {
+                        signInLauncher.launch(googleSignInManager.signInIntent)
+                    })
+                    else
+                        TeamManagementGUI()
                 }
             }
         }
