@@ -1,14 +1,20 @@
 package com.example.teammanagementapp
 
+import android.content.ContentValues
 import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import co.yml.charts.common.extensions.isNotNull
 import com.example.teammanagementapp.models.PersonModel
+import com.example.teammanagementapp.models.TeamPersonModel
 import com.google.firebase.Timestamp
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.util.UUID
 import kotlin.random.Random
 
 val colors = listOf(
@@ -72,7 +78,7 @@ data class Team constructor(
     var members: List<Member> = (listOf()),
     var creation_date: Timestamp = Timestamp.now(),
     var state: TeamState = (TeamState.Default),
-    var invitation_link: String = ("https://example.com/invite")
+    var invitation_link: String
 ) : Displayable
 
 
@@ -101,6 +107,8 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
     fun setTeams(value: List<Team>) = model.setTeams(value)
 
     var newTeamDialog = model.newTeamDialog
+
+    var joinTeamDialog = model.joinTeamDialog
     fun getNewId() = model.getNewId()
     @RequiresApi(Build.VERSION_CODES.O)
     fun addNewTeam(value: Team) = model.addNewTeam(value)
@@ -115,4 +123,35 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
 
     fun getPerson() = model.getPersons()
     fun setCurrProfile(profiles: List<PersonModel>, id: String) = model.setCurrPriofile(profiles, id)
+    fun setJoinTeamDialog(value: Boolean) = model.setJoinTeamDialog(value)
+    fun joinTeam(teamId: String, personId: String) {
+        val teamPersonId = UUID.randomUUID().toString()
+        val teamPerson = TeamPersonModel(id = teamPersonId, personId = personId, teamId = teamId, role = Role.Observer.name)
+
+        viewModelScope.launch {
+            model.addTeamPerson(teamPerson).collect { result ->
+                if (result.isNotEmpty()) {
+                    Log.d(ContentValues.TAG, "TeamPerson successfully added")
+                } else {
+                    Log.w(ContentValues.TAG, "Error adding teamPerson")
+                }
+            }
+        }
+
+    }
+
+    fun deleteTeam(id: String) {
+
+        viewModelScope.launch {
+            model.deleteTeam(id).collect { result ->
+                if (result.isNotNull()) {
+                    Log.d(ContentValues.TAG, "Team demoved successfully")
+                } else {
+                    Log.w(ContentValues.TAG, "Error removing team")
+                }
+            }
+        }
+
+    }
+
 }

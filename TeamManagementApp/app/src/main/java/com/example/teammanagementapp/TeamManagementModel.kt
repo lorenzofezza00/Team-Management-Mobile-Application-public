@@ -831,10 +831,16 @@ class TeamManagementModel(val context: Context) {
         _newTeamDialog.value = value
     }
 
+    private val _joinTeamDialog = MutableStateFlow(false)
+
+    val joinTeamDialog: StateFlow<Boolean> = _joinTeamDialog
+
+    fun setJoinTeamDialog(value: Boolean) {
+        _joinTeamDialog.value = value
+    }
     fun setTeams(value: List<Team>) {
         _teams.value = value
     }
-
 
 }
 
@@ -868,7 +874,7 @@ fun createTeams(value: Int, profiles: List<Profile>): List<Team> {
             category = ("Category ${i+1}"),
             state = (TeamState.Default),
             members = ( createMembers(i, profiles) ), //selectMembers(members, i)),
-            invitation_link = ("https://example.com/invite/existing/${i}/${Random.nextInt(4000, 8000)}")
+            invitation_link = ("https://www.team-management-mad24.com/${i}")
         )
         )
     }

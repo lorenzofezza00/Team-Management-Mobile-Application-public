@@ -57,7 +57,7 @@ abstract class BaseTeamViewModel(val model: TeamManagementModel) : ViewModel() {
     var creation_date: Timestamp = Timestamp.now()
         private set
 
-    var invitation_link: MutableState<String> = mutableStateOf("https://example.com/invite")
+    var invitation_link: MutableState<String> = mutableStateOf("")
         private set
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -210,6 +210,7 @@ class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
                 }
             }
         }
+
         for (teamPerson in teamPersonList) {
             viewModelScope.launch {
                 model.addTeamPerson(teamPerson).collect { result ->

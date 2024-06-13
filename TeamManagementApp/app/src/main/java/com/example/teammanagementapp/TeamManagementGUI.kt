@@ -7,6 +7,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,6 +52,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.navigation.navDeepLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -92,7 +94,7 @@ fun TeamManagementGUI (
 ) {
 
     val dbPerson by vmTeams.getPerson().collectAsState(initial = listOf())
-    vmTeams.setCurrProfile(dbPerson, "1")
+    vmTeams.setCurrProfile(dbPerson, "0")
 
     val currProfile by vmTeams.curr_profile.collectAsState()
 
@@ -432,11 +434,29 @@ fun Body(
         composable("calendar") {
             Text( text = "Calendar")
         }
-        composable("team") {
+
+        val uri = "https://www.team-management-mad24.com"
+
+        composable("team",
+            deepLinks = listOf(
+                navDeepLink {
+                    uriPattern = "$uri/{id}"
+                }
+            )) { backStackEntry ->
+            val id = backStackEntry.arguments?.getString("id")
+
             //Text( text = "team")
-            TeamsBody(snackBar, action, vmTeams)
+            Column{
+                //Text(text = id ?: "No id passed")
+                if (id != null){
+                    vmTeams.setJoinTeamDialog(true)
+                }
+                TeamsBody(snackBar, action, vmTeams, id = id)
+            }
             //Test(navController)
         }
+
+
         composable("team/profile/{profileId}",
             arguments = listOf( navArgument("profileId"){type= NavType.StringType}
             )) {entry ->

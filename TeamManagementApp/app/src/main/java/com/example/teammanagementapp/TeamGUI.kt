@@ -1,6 +1,7 @@
 package com.example.teammanagementapp
 
 import android.annotation.SuppressLint
+import android.content.ContentValues
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
@@ -67,9 +68,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.random.Random
 
@@ -81,7 +84,8 @@ fun TeamsBody(
     action: Actions,
     vmT: TeamsViewModel = viewModel(factory = Factory(LocalContext.current)),
     vmN: NewTeamViewModel = viewModel(factory = Factory(LocalContext.current)),
-    vmE: EditTeamViewModel = viewModel(factory = Factory(LocalContext.current))
+    vmE: EditTeamViewModel = viewModel(factory = Factory(LocalContext.current)),
+    id: String? = null
 ){
     val teams by vmT.teams.collectAsState()
     val curr_profile by vmT.curr_profile.collectAsState()
@@ -89,6 +93,7 @@ fun TeamsBody(
     val visibleState = remember { mutableStateListOf<Boolean>() }
     val oldSize = remember { mutableStateOf(-1) }
     var newTeamDialog = vmT.newTeamDialog.collectAsState()
+    var joinTeamDialog = vmT.joinTeamDialog.collectAsState()
 
     if (newTeamDialog.value == false) {
         LaunchedEffect(key1 = teams.size) {
@@ -154,12 +159,19 @@ fun TeamsBody(
                         null)
                 ))
             )
-            vmN.setInvitationLink("https://example.com/invite/new/${vmT.getNewId()}/${Random.nextInt(4000, 8000)}")
+            vmN.setInvitationLink("https://www.team-management-mad24.com${vmT.getNewId()}")
         }
         Log.d("NewT", "NewT")
         NewTeam(vmN)
     }
+    if (joinTeamDialog.value == true && id != null) {
+        val teamName = vmT.getTeams().collectAsState(initial = listOf()).value.find { it.id == id }?.name //teams.find { it.id ==  id}?.name
+        if (teamName != null){
+            JoinTeam(vmT, teamName, { vmT.joinTeam(id, curr_profile.id) })
+        }
+    }
 }
+
 
 @RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
@@ -437,9 +449,11 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
     var deleteDialog by remember { mutableStateOf(false) }
     DeleteConfirmationDialog(deleteDialog,
         onConfirmDelete =  {
-            vm.removeTeam(team.id)
+            vm.deleteTeam(team.id)
+            //vm.removeTeam(team.id)
             deleteDialog = !deleteDialog } ,
-        onCancelDelete =  { deleteDialog = !deleteDialog }
+        onCancelDelete =  {
+            deleteDialog = !deleteDialog }
     )
     Row(
         modifier = Modifier
