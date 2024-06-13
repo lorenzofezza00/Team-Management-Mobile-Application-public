@@ -153,6 +153,8 @@ fun TeamsBody(
     }
     if (newTeamDialog.value == true) {
         if (vmN.areAllFieldsEmpty()) {
+            val id = UUID.randomUUID().toString()
+            vmN.setTeamIdValue(id)
             vmN.setTeamName("New Team")
             vmN.setTeamMembers(
                 listOf(Member(UUID.randomUUID().toString(),
@@ -161,7 +163,7 @@ fun TeamsBody(
                         null)
                 ))
             )
-            vmN.setInvitationLink("https://www.team-management-mad24.com${vmT.getNewId()}")
+            vmN.setInvitationLink("https://www.team-management-mad24.com/${id}")
         }
         Log.d("NewT", "NewT")
         NewTeam(vmN)

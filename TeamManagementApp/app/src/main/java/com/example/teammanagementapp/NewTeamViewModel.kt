@@ -164,11 +164,18 @@ abstract class BaseTeamViewModel(val model: TeamManagementModel) : ViewModel() {
         category.value = ""
         state.value = TeamState.Default
     }
+
 }
 @RequiresApi(Build.VERSION_CODES.Q)
 
 class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
 
+    var teamId: MutableState<String> = mutableStateOf("")
+        private set
+
+    fun setTeamIdValue(value: String){
+        teamId.value = value
+    }
 
     fun addNewTeam(){
         val teamId = model.getNewId()
@@ -198,9 +205,8 @@ class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
     }
 
     fun addTeam()  {
-        val teamId = UUID.randomUUID().toString()
         val teamModel = TeamModel(
-            teamId,
+            teamId.value,
             name.value,
             colorToString(color.value),
             image.value.toString(),
@@ -210,7 +216,7 @@ class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
             invitation_link.value,
             )
         val teamPersonList = members.value.map { TeamPersonModel(it.id,
-            teamId, it.profile.id, it.role.toString()) }.toList()
+            teamId.value, it.profile.id, it.role.toString()) }.toList()
 
         viewModelScope.launch {
             model.addTeam(teamModel).collect { result ->

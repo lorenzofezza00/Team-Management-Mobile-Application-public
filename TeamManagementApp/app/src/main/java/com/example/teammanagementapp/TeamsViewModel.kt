@@ -5,6 +5,9 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -111,6 +114,17 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
     var newTeamDialog = model.newTeamDialog
 
     var joinTeamDialog = model.joinTeamDialog
+
+    private var hasDialogBeenShown by mutableStateOf(false)
+
+    fun setJoinTeamDialog(value: Boolean) = model.setJoinTeamDialog(value)
+    fun checkAndShowDialogIfNeeded(id: String?) {
+        if (id != null && !hasDialogBeenShown) {
+            setJoinTeamDialog(true)
+            hasDialogBeenShown = true
+        }
+    }
+
     fun getNewId() = model.getNewId()
     @RequiresApi(Build.VERSION_CODES.O)
     fun addNewTeam(value: Team) = model.addNewTeam(value)
@@ -125,7 +139,6 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
 
     fun getPerson() = model.getPersons()
     fun setCurrProfile(profiles: List<PersonModel>, id: String) = model.setCurrPriofile(profiles, id)
-    fun setJoinTeamDialog(value: Boolean) = model.setJoinTeamDialog(value)
     fun joinTeam(teamId: String, personId: String) {
         val teamPersonId = UUID.randomUUID().toString()
         val teamPerson = TeamPersonModel(id = teamPersonId, personId = personId, teamId = teamId, role = Role.Observer.name)

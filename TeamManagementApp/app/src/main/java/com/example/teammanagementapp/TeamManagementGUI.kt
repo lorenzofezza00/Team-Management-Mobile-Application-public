@@ -95,7 +95,7 @@ fun TeamManagementGUI (
 ) {
 
     val dbPerson by vmTeams.getPerson().collectAsState(initial = listOf())
-    vmTeams.setCurrProfile(dbPerson, "2")
+    vmTeams.setCurrProfile(dbPerson, "1")
 
     val currProfile by vmTeams.curr_profile.collectAsState()
 
@@ -449,8 +449,8 @@ fun Body(
             //Text( text = "team")
             Column{
                 //Text(text = id ?: "No id passed")
-                if (id != null){
-                    vmTeams.setJoinTeamDialog(true)
+                LaunchedEffect(id) {
+                    vmTeams.checkAndShowDialogIfNeeded(id)
                 }
                 TeamsBody(snackBar, action, vmTeams, id = id)
             }
