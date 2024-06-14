@@ -98,6 +98,9 @@ dependencies {
     // Charts
     implementation("co.yml:ycharts:2.1.0")
 
+    // QR code
+    implementation("com.lightspark:compose-qr-code:1.0.1")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

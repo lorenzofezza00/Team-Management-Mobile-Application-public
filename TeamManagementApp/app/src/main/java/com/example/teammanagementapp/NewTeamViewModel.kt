@@ -102,6 +102,10 @@ abstract class BaseTeamViewModel(val model: TeamManagementModel) : ViewModel() {
         members.value = value
     }
 
+    fun setInvitationLink(value: String) {
+        invitation_link.value = value
+    }
+
     @RequiresApi(Build.VERSION_CODES.O)
     fun removeImage() {
         image.value = null
@@ -200,9 +204,6 @@ class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
         }
         model.setNewTeamDialog(value)
     }
-    fun setInvitationLink(value: String) {
-        invitation_link.value = value
-    }
 
     fun addTeam()  {
         val teamModel = TeamModel(
@@ -215,6 +216,7 @@ class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
             creation_date,
             invitation_link.value,
             )
+        Log.d("link", invitation_link.value)
         val teamPersonList = members.value.map { TeamPersonModel(it.id,
             teamId.value, it.profile.id, it.role.toString()) }.toList()
 

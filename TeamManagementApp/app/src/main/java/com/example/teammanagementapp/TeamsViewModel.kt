@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -114,6 +115,13 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
     var newTeamDialog = model.newTeamDialog
 
     var joinTeamDialog = model.joinTeamDialog
+
+    var qrDialog: MutableState<String?> = mutableStateOf(null)
+        private set
+
+    fun setQrDialogValue(value: String?){
+        qrDialog.value = value
+    }
 
     private var hasDialogBeenShown by mutableStateOf(false)
 
