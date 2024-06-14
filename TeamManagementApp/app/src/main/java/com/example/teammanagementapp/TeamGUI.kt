@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -223,9 +224,13 @@ fun TeamCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             //if (team.state.value != TeamState.Edit){
-                Text(text = team.name, style = TextStyle(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold)
+                Text(text = team.name,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 20.sp
+                    ),
+                    modifier = Modifier.weight(2f)
                 )
             //}
             Spacer(Modifier.weight(1f))
