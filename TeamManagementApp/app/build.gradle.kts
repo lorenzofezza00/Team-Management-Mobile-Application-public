@@ -99,7 +99,7 @@ dependencies {
     implementation("co.yml:ycharts:2.1.0")
 
     // QR code
-    implementation("com.lightspark:compose-qr-code:1.0.1")
+    implementation(libs.compose.qr.code)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

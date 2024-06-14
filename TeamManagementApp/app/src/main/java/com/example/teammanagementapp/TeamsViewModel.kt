@@ -149,7 +149,7 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
     fun setCurrProfile(profiles: List<PersonModel>, id: String) = model.setCurrPriofile(profiles, id)
     fun joinTeam(teamId: String, personId: String) {
         val teamPersonId = UUID.randomUUID().toString()
-        val teamPerson = TeamPersonModel(id = teamPersonId, personId = personId, teamId = teamId, role = Role.Observer.name)
+        val teamPerson = TeamPersonModel(id = teamPersonId, personId = personId, teamId = teamId, role = Role.ProjectManager.name)
 
         viewModelScope.launch {
             model.addTeamPerson(teamPerson).collect { result ->

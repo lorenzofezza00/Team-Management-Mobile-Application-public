@@ -573,8 +573,6 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
                                         context,
                                         team.invitation_link
                                     )
-                                },
-                                onLongClick = {
                                     vm.setQrDialogValue(team.invitation_link)
                                 }
                             )

@@ -3,6 +3,7 @@ accompanistVersion = "0.32.0"
 agp = "8.3.2"
 cameraxVersion = "1.3.1"
 coilComposeVersion = "2.6.0"
+composeQrCodeVersion = "1.0.1"
 firebaseStorageKtxVersion = "21.0.0"
 foundationVersion = "1.6.7"
 glideVersion = "4.12.0"
@@ -36,6 +37,7 @@ androidx-foundation = { module = "androidx.compose.foundation:foundation", versi
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navVersion" }
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coilComposeVersion" }
 compiler = { module = "com.github.bumptech.glide:compiler", version.ref = "glideVersion" }
+compose-qr-code = { module = "com.lightspark:compose-qr-code", version.ref = "composeQrCodeVersion" }
 firebase-storage-ktx = { module = "com.google.firebase:firebase-storage-ktx", version.ref = "firebaseStorageKtxVersion" }
 glide = { module = "com.github.bumptech.glide:glide", version.ref = "glideVersion" }
 guava = { module = "com.google.guava:guava", version.ref = "guavaVersion" }
