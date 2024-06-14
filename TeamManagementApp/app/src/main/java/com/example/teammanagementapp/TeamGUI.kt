@@ -162,7 +162,7 @@ fun TeamsBody(
                 listOf(Member(UUID.randomUUID().toString(),
                     Profile(curr_profile.id, curr_profile.nickName,
                         stringToColor(curr_profile.color),
-                        null)
+                        null), role = Role.ProjectManager
                 ))
             )
             vmN.setInvitationLink("https://www.team-management-mad24.com/${id}")
