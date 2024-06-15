@@ -115,4 +115,5 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
 
     fun getPerson() = model.getPersons()
     fun setCurrProfile(profiles: List<PersonModel>, id: String) = model.setCurrPriofile(profiles, id)
+    fun setCurrPriofileByMail(profiles: List<PersonModel>, mail: String) = model.setCurrPriofileByMail(profiles, mail)
 }

@@ -14,7 +14,7 @@ import com.google.firebase.auth.GoogleAuthProvider
 
 class GoogleSignInManager(private val activity: Activity) {
 
-    private val googleSignInClient: GoogleSignInClient
+    val googleSignInClient: GoogleSignInClient
     val firebaseAuth: FirebaseAuth = FirebaseAuth.getInstance()
 
     init {

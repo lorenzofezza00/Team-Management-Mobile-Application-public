@@ -2,7 +2,9 @@ package com.example.teammanagementapp
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.os.Build
+import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -51,6 +52,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.teammanagementapp.login.GoogleSignInManager
+import com.example.teammanagementapp.login.LoginScreenModel
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -75,25 +79,31 @@ class Factory (context: Context): ViewModelProvider.Factory{
             ProfileViewModel(model) as T
         else if (modelClass.isAssignableFrom(ChatScreenViewModel::class.java))
             ChatScreenViewModel(model) as T
+        else if (modelClass.isAssignableFrom(LoginScreenModel::class.java))
+            LoginScreenModel(model) as T
         else throw java.lang.IllegalArgumentException("Unknown ViewModel Class")
     }
 }
 
 
 @RequiresApi(Build.VERSION_CODES.Q)
-@Preview
+//@Preview
 @Composable
 fun TeamManagementGUI (
     vm: TeamManagementGUIViewModel = viewModel(factory = Factory(LocalContext.current)),
     vmTeams: TeamsViewModel = viewModel(factory = Factory(LocalContext.current)),
     vmTaskScreen: TaskScreenViewModel = viewModel(factory = Factory(LocalContext.current)),
     vmProfileScreen: ProfileViewModel = viewModel(factory = Factory(LocalContext.current)),
-    vmChatScreen: ChatScreenViewModel = viewModel(factory = Factory(LocalContext.current))
+    vmChatScreen: ChatScreenViewModel = viewModel(factory = Factory(LocalContext.current)),
+    firebaseAuth: FirebaseAuth,
+    signInLauncher: ActivityResultLauncher<Intent>,
+    googleSignInManager: GoogleSignInManager,
+    signOut: () -> Unit
 ) {
 
     val dbPerson by vmTeams.getPerson().collectAsState(initial = listOf())
-    vmTeams.setCurrProfile(dbPerson, "1")
-
+//    vmTeams.setCurrProfile(dbPerson, "1")
+    vmTeams.setCurrPriofileByMail(dbPerson, firebaseAuth.currentUser?.email!!)
     val currProfile by vmTeams.curr_profile.collectAsState()
 
     val dbTeams by vmTeams.getTeams().collectAsState(initial = listOf())
@@ -169,7 +179,11 @@ fun TeamManagementGUI (
             vmTaskScreen = vmTaskScreen,
             vmProfileScreen = vmProfileScreen,
             vmChatScreen = vmChatScreen,
-            action=actions)
+            action=actions,
+            firebaseAuth = googleSignInManager.firebaseAuth,
+            signInLauncher = signInLauncher,
+            googleSignInManager = googleSignInManager,
+            signOut= signOut)
     }
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -421,7 +435,11 @@ fun Body(
     vmTaskScreen: TaskScreenViewModel,
     vmProfileScreen: ProfileViewModel,
     vmChatScreen: ChatScreenViewModel,
-    action: Actions) {
+    action: Actions,
+    firebaseAuth: FirebaseAuth,
+    signInLauncher: ActivityResultLauncher<Intent>,
+    googleSignInManager: GoogleSignInManager,
+    signOut: ()->Unit) {
 
     val currProfile by vmTeams.curr_profile.collectAsState()
 
@@ -441,7 +459,13 @@ fun Body(
             arguments = listOf( navArgument("profileId"){type= NavType.StringType}
             )) {entry ->
             entry.arguments?.getString("profileId")?.let {
-                UserProfileScreen( profileId = it)
+                UserProfileScreen(
+                    profileId = it,
+                    signOut= {signOut()},
+                    firebaseAuth = googleSignInManager.firebaseAuth,
+                    signInLauncher = signInLauncher,
+                    googleSignInManager = googleSignInManager,
+                )
             }
         }
         composable("team/{teamId}/tasks" ,
@@ -450,7 +474,14 @@ fun Body(
             entry.arguments?.getString("teamId")?.let { TeamTaskList( teamId = it, action) }
             }
         composable("profile") {
-            UserProfileScreen(vmProfileScreen, profileId = currProfile.id)
+            UserProfileScreen(
+                vmProfileScreen,
+                profileId = currProfile.id,
+                signOut,
+                googleSignInManager.firebaseAuth,
+                signInLauncher,
+                googleSignInManager
+            )
         }
         composable("messages") {
             ChatScreen(vmChatScreen)

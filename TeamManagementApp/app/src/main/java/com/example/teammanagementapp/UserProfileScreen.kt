@@ -2,11 +2,13 @@ package com.example.teammanagementapp
 
 import android.annotation.SuppressLint
 import android.content.ContentValues
+import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.compose.foundation.background
@@ -47,6 +49,7 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Divider
+import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,7 +85,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -92,6 +94,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.example.teammanagementapp.login.GoogleSignInManager
+import com.example.teammanagementapp.login.LoginScreen
 import com.example.teammanagementapp.models.PersonModel
 import com.example.teammanagementapp.models.ReviewModel
 import com.example.teammanagementapp.models.TaskModel
@@ -103,6 +107,7 @@ import com.example.teammanagementapp.utils.getRandomColor
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.math.ceil
@@ -117,10 +122,11 @@ enum class Layouts {
 }
 
 @Composable
-fun RatingBar(modifier: Modifier = Modifier,
-              rating: Float = 0.0f,
-              stars: Int = 5,
-              starsColor: Color = Color(0xFFFFCA28),
+fun RatingBar(
+    modifier: Modifier = Modifier,
+    rating: Float = 0.0f,
+    stars: Int = 5,
+    starsColor: Color = Color(0xFFFFCA28),
 ) {
     val filledStars = floor(rating).toInt()
     val unfilledStars = (stars - ceil(rating)).toInt()
@@ -130,9 +136,17 @@ fun RatingBar(modifier: Modifier = Modifier,
             Icon(imageVector = Icons.Outlined.Star, contentDescription = null, tint = starsColor)
         }
         if (halfStar)
-            Icon(imageVector = Icons.Outlined.StarHalf, contentDescription = null, tint = starsColor)
+            Icon(
+                imageVector = Icons.Outlined.StarHalf,
+                contentDescription = null,
+                tint = starsColor
+            )
         repeat(unfilledStars) {
-            Icon(imageVector = Icons.Outlined.StarOutline, contentDescription = null, tint = starsColor)
+            Icon(
+                imageVector = Icons.Outlined.StarOutline,
+                contentDescription = null,
+                tint = starsColor
+            )
         }
     }
 }
@@ -172,7 +186,8 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
     fun setColorProfileValue() {
         colorProfile = getRandomColor()
     }
-    fun setColorValue(color:Color) {
+
+    fun setColorValue(color: Color) {
         colorProfile = color
     }
 
@@ -180,7 +195,7 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
     var lensFacing by mutableStateOf(CameraSelector.LENS_FACING_FRONT)
         private set
 
-    fun flipCamera(){
+    fun flipCamera() {
         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
             CameraSelector.LENS_FACING_FRONT
         } else {
@@ -188,32 +203,46 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
         }
     }
 
-    fun default(){
-        isEditing=false
+
+    var logoutUUID by mutableStateOf("")
+        private set
+    fun setLogoutUUIDValue(){
+        logoutUUID = UUID.randomUUID().toString()
+    }
+
+    fun default() {
+        isEditing = false
         ly = Layouts.Default
     }
-    fun edit(){
+
+    fun edit() {
         ly = Layouts.Edit
     }
-    fun camera(){
+
+    fun camera() {
         ly = Layouts.Camera
     }
-    fun setImage(newImage: Uri?){
+
+    fun setImage(newImage: Uri?) {
         imageUri = newImage
     }
 
     var nickName by mutableStateOf("Carlo")
         private set
-    fun setNickNameValue( value : String ){
+
+    fun setNickNameValue(value: String) {
         this.nickName = value
     }
+
     var nickNameError by mutableStateOf("")
         private set
-    fun setNickNameErrorValue( value : String ){
+
+    fun setNickNameErrorValue(value: String) {
         this.nickNameError = value
     }
-    private fun checkNickName( value : String ){
-        if( value.isBlank() )
+
+    private fun checkNickName(value: String) {
+        if (value.isBlank())
             this.nickNameError = "Nickname should not be blank"
         else
             this.nickNameError = ""
@@ -221,16 +250,20 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
 
     var location by mutableStateOf("Torino")
         private set
-    fun setLocationValue ( value : String ){
+
+    fun setLocationValue(value: String) {
         this.location = value
     }
+
     var locationError by mutableStateOf("")
         private set
-    fun setLocationErrorValue ( value : String ){
+
+    fun setLocationErrorValue(value: String) {
         this.locationError = value
     }
-    private fun checkLocation( value : String ){
-        if( value.isBlank() )
+
+    private fun checkLocation(value: String) {
+        if (value.isBlank())
             this.locationError = "Location should not be blank"
         else
             this.locationError = ""
@@ -238,16 +271,20 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
 
     var name by mutableStateOf("Carlo")
         private set
-    fun setNameValue ( value : String ){
+
+    fun setNameValue(value: String) {
         this.name = value
     }
+
     var nameError by mutableStateOf("")
         private set
-    fun setNameErrorValue ( value : String ){
+
+    fun setNameErrorValue(value: String) {
         this.nameError = value
     }
-    private fun checkName( value : String ) {
-        if( value.isBlank() )
+
+    private fun checkName(value: String) {
+        if (value.isBlank())
             this.nameError = "Name should not be blank"
         else
             this.nameError = ""
@@ -255,16 +292,20 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
 
     var surname by mutableStateOf("Bianchi")
         private set
-    fun setSurnameValue ( value : String ){
+
+    fun setSurnameValue(value: String) {
         this.surname = value
     }
+
     var surnameError by mutableStateOf("")
         private set
-    fun setSurnameErrorValue ( value : String ){
+
+    fun setSurnameErrorValue(value: String) {
         this.surnameError = value
     }
-    private fun checkSurname( value : String ){
-        if( value.isBlank() )
+
+    private fun checkSurname(value: String) {
+        if (value.isBlank())
             this.surnameError = "Surname should not be blank"
         else
             this.surnameError = ""
@@ -272,17 +313,21 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
 
     var email by mutableStateOf("carlo.bianchi@email.com")
         private set
-    fun setEmailValue ( value : String ){
+
+    fun setEmailValue(value: String) {
         this.email = value
     }
+
     var emailError by mutableStateOf("")
         private set
-    fun setEmailErrorValue ( value : String ){
+
+    fun setEmailErrorValue(value: String) {
         this.emailError = value
     }
-    private fun checkEmail( value : String ) {
+
+    private fun checkEmail(value: String) {
         val regex = "[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}".toRegex()
-        if( !value.matches( regex ) )
+        if (!value.matches(regex))
             this.emailError = "Invalid mail"
         else
             this.emailError = ""
@@ -290,18 +335,22 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
 
     var telephone by mutableStateOf("3333333333")
         private set
-    fun setTelephoneValue ( value : String ){
+
+    fun setTelephoneValue(value: String) {
         this.telephone = value
     }
+
     var telephoneError by mutableStateOf("")
         private set
-    fun setTelephoneErrorValue ( value : String ){
+
+    fun setTelephoneErrorValue(value: String) {
         this.telephoneError = value
     }
-    private fun checkTelephone(  value : String ) {
+
+    private fun checkTelephone(value: String) {
         val regexWithoutPrefix = "[0-9]{10}".toRegex()
         val regexWithPrefix = "\\+[0-9]{2}[0-9]{10}".toRegex()
-        if( !value.matches(regexWithPrefix) && !value.matches(regexWithoutPrefix) )
+        if (!value.matches(regexWithPrefix) && !value.matches(regexWithoutPrefix))
             this.telephoneError = "Invalid phone number"
         else
             this.telephoneError = ""
@@ -309,16 +358,20 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
 
     var description by mutableStateOf("sono carlo")
         private set
-    fun setDescriptionValue ( value : String ){
+
+    fun setDescriptionValue(value: String) {
         this.description = value
     }
+
     var descriptionError by mutableStateOf("")
         private set
-    fun setDescriptionErrorValue ( value : String ){
+
+    fun setDescriptionErrorValue(value: String) {
         this.descriptionError = value
     }
-    private fun checkDescription(  value : String ) {
-        if( value.isBlank() )
+
+    private fun checkDescription(value: String) {
+        if (value.isBlank())
             this.descriptionError = "Description should not be blank"
         else
             this.descriptionError = ""
@@ -334,6 +387,7 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
             "Nice person and good worker, see you soon."
         )
     }
+
     var reviewError by mutableStateOf(false)
 
     // Funzione per aggiungere una recensione alla lista
@@ -348,22 +402,22 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
             model.addReview(newReview).collect { result ->
                 if (result.isNotEmpty()) {
                     Log.d(ContentValues.TAG, "Review added successfully")
-                    addReview=false
+                    addReview = false
                 } else {
                     Log.w(ContentValues.TAG, "Error adding review")
-                    addReview=false
+                    addReview = false
                 }
             }
         }
     }
 
-    fun validate(person: PersonModel){
-        checkEmail( this.email )
-        checkLocation( this.location )
-        checkName( this.name )
-        checkSurname( this.surname )
-        checkTelephone( this.telephone )
-        checkNickName( this.nickName )
+    fun validate(person: PersonModel) {
+        checkEmail(this.email)
+        checkLocation(this.location)
+        checkName(this.name)
+        checkSurname(this.surname)
+        checkTelephone(this.telephone)
+        checkNickName(this.nickName)
         checkDescription(this.description)
         if (
             this.emailError.isNotBlank()
@@ -383,7 +437,7 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
 
         val personUpdated = PersonModel(
             person.id,
-            nickName=nickName,
+            nickName = nickName,
             name = name,
             surname = surname,
             email = email,
@@ -408,10 +462,10 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
 }
 
 @Composable
-fun EditButtonProfile(vm: ProfileViewModel){
-    val me by  vm.me.collectAsState()
+fun EditButtonProfile(vm: ProfileViewModel) {
+    val me by vm.me.collectAsState()
 
-    if(vm.ly==Layouts.Edit) {
+    if (vm.ly == Layouts.Edit) {
         Icon(painter = painterResource(id = R.drawable.person_edit_black),
             contentDescription = "edit",
             tint = Color.Blue,
@@ -420,8 +474,7 @@ fun EditButtonProfile(vm: ProfileViewModel){
                 .clickable {
                     vm.validate(me)
                 })
-    }
-    else if(vm.ly==Layouts.Default) {
+    } else if (vm.ly == Layouts.Default) {
         Icon(painter = painterResource(id = R.drawable.person_edit_black),
             contentDescription = "edit",
             modifier = Modifier
@@ -431,6 +484,7 @@ fun EditButtonProfile(vm: ProfileViewModel){
                 })
     }
 }
+
 @Composable
 fun BackProfileHandler(onBackPressed: () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -451,80 +505,165 @@ fun BackProfileHandler(onBackPressed: () -> Unit) {
         }
     }
 }
-@Preview
+
+//@Preview
 @Composable
-fun UserProfileScreen(vm: ProfileViewModel = viewModel(factory = Factory(LocalContext.current)), profileId: String = "1") {
+fun UserProfileScreen(
+    vm: ProfileViewModel = viewModel(factory = Factory(LocalContext.current)),
+    profileId: String = "1",
+    signOut: () -> Unit,
+    firebaseAuth: FirebaseAuth,
+    signInLauncher: ActivityResultLauncher<Intent>,
+    googleSignInManager: GoogleSignInManager,
+) {
 
-    val allTeamPeople by vm.teamPeople.collectAsState(listOf())
-    val allPeople by vm.people.collectAsState(listOf())
-    val allTaskAssignees by vm.tasksAssignees.collectAsState(listOf())
-    val allReviews by vm.allReviews.collectAsState(listOf())
-    val allTeams by vm.allTeams.collectAsState(listOf())
-    val allTasks by vm.allTasks.collectAsState(listOf())
-    val myTeams = if (allTeamPeople.isNotEmpty())allTeamPeople.filter { it.personId==profileId }else listOf()
-    val myProfile = if (allPeople.isNotEmpty() && allPeople.firstOrNull { it.id == profileId }!=null)allPeople.first { it.id == profileId } else PersonModel()
-    val myTasks = if (allTaskAssignees.isNotEmpty())allTaskAssignees.filter { it.personId==profileId }else listOf()
-    val myReviews = if (allReviews.isNotEmpty())allReviews.filter { it.personId==profileId }else listOf()
-    val tasksDetails = if (allTasks.isNotEmpty())allTasks.filter { myTasks.map { it.taskId }.contains(it.id) }else listOf()
+    if (
+        googleSignInManager
+            .firebaseAuth
+            .currentUser == null
+    )
+        LoginScreen(
+            onGoogleSignInClick = {
+                signInLauncher.launch(googleSignInManager.signInIntent)
+            },
+            firebaseAuth = googleSignInManager.firebaseAuth,
+            signInLauncher = signInLauncher,
+            googleSignInManager = googleSignInManager
+        )
+    else {
+        val allTeamPeople by vm.teamPeople.collectAsState(listOf())
+        val allPeople by vm.people.collectAsState(listOf())
+        val allTaskAssignees by vm.tasksAssignees.collectAsState(listOf())
+        val allReviews by vm.allReviews.collectAsState(listOf())
+        val allTeams by vm.allTeams.collectAsState(listOf())
+        val allTasks by vm.allTasks.collectAsState(listOf())
+        val myTeams =
+            if (allTeamPeople.isNotEmpty()) allTeamPeople.filter { it.personId == profileId } else listOf()
+        val myProfile =
+            if (allPeople.isNotEmpty() && allPeople.firstOrNull { it.id == profileId } != null) allPeople.first { it.id == profileId } else PersonModel()
+        val myTasks =
+            if (allTaskAssignees.isNotEmpty()) allTaskAssignees.filter { it.personId == profileId } else listOf()
+        val myReviews =
+            if (allReviews.isNotEmpty()) allReviews.filter { it.personId == profileId } else listOf()
+        val tasksDetails = if (allTasks.isNotEmpty()) allTasks.filter {
+            myTasks.map { it.taskId }.contains(it.id)
+        } else listOf()
 
 
 
-    if ((vm.ly == Layouts.Edit || vm.ly== Layouts.Camera) && myProfile.id!="")
-        BackProfileHandler {
-            vm.validate(myProfile)
-        }
-    when (vm.ly){
 
-        Layouts.Camera -> CameraPreviewScreen(vm)
-        else -> {
-            Column (modifier = Modifier
-                .fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally){
-                //TopBar(vm)
-                Divider(
-                    color = Color.LightGray,
-                    thickness = 2.dp,
-                    modifier = Modifier.fillMaxWidth(1f)
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                BoxWithConstraints(
-                    modifier = Modifier.weight(1f)
+        if ((vm.ly == Layouts.Edit || vm.ly == Layouts.Camera) && myProfile.id != "")
+            BackProfileHandler {
+                vm.validate(myProfile)
+            }
+        when (vm.ly) {
+
+            Layouts.Camera -> CameraPreviewScreen(vm)
+            else -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    val isScreenWide = maxWidth > maxHeight // Verifica se lo schermo è in modalità orizzontale
-
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = if (isScreenWide) Alignment.CenterStart else Alignment.TopCenter
+                    //TopBar(vm)
+                    Divider(
+                        color = Color.LightGray,
+                        thickness = 2.dp,
+                        modifier = Modifier.fillMaxWidth(1f)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    BoxWithConstraints(
+                        modifier = Modifier.weight(1f)
                     ) {
-                        if (isScreenWide) {
-                            RowLayout(vm, myTeams, myProfile, myTasks, myReviews, allTeams, tasksDetails)
-                        } else {
-                            ColumnLayout(vm, myTeams, myProfile, myTasks, myReviews, allTeams, tasksDetails)
+                        val isScreenWide =
+                            maxWidth > maxHeight // Verifica se lo schermo è in modalità orizzontale
+
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = if (isScreenWide) Alignment.CenterStart else Alignment.TopCenter
+                        ) {
+                            if (isScreenWide) {
+                                RowLayout(
+                                    vm,
+                                    myTeams,
+                                    myProfile,
+                                    myTasks,
+                                    myReviews,
+                                    allTeams,
+                                    tasksDetails,
+                                    signOut
+                                )
+                            } else {
+                                ColumnLayout(
+                                    vm,
+                                    myTeams,
+                                    myProfile,
+                                    myTasks,
+                                    myReviews,
+                                    allTeams,
+                                    tasksDetails,
+                                    signOut
+                                )
+                            }
                         }
                     }
                 }
             }
         }
     }
+
 }
 
 @Composable
-fun RowLayout(vm: ProfileViewModel, myTeams:List<TeamPersonModel>, myProfile:PersonModel, myTasks:List<TaskPersonModel>,myReviews:List<ReviewModel>, allTeams:List<TeamModel>, taskDetails:List<TaskModel>) {
+fun RowLayout(
+    vm: ProfileViewModel,
+    myTeams: List<TeamPersonModel>,
+    myProfile: PersonModel,
+    myTasks: List<TaskPersonModel>,
+    myReviews: List<ReviewModel>,
+    allTeams: List<TeamModel>,
+    taskDetails: List<TaskModel>,
+    signOut: () -> Unit
+) {
     Row(
         modifier = Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(modifier = Modifier.width(16.dp))
-        if(vm.ly==Layouts.Default) ProfileImage(vm, Modifier.weight(1/3f), myProfile) else ImageEdit(vm, Modifier.weight(1/3f), myProfile)
+        if (vm.ly == Layouts.Default) ProfileImage(
+            vm,
+            Modifier.weight(1 / 3f),
+            myProfile
+        ) else ImageEdit(vm, Modifier.weight(1 / 3f), myProfile)
         Spacer(modifier = Modifier.width(16.dp))
-        if(vm.ly==Layouts.Default) ProfileDisplay( Modifier.weight(2/3f), vm, myTeams, myProfile, myTasks, myReviews, allTeams, taskDetails) else ProfileEdit( Modifier.weight(2/3f),vm, myTeams, myProfile, myTasks)
+        if (vm.ly == Layouts.Default) ProfileDisplay(
+            Modifier.weight(2 / 3f),
+            vm,
+            myTeams,
+            myProfile,
+            myTasks,
+            myReviews,
+            allTeams,
+            taskDetails,
+            signOut
+        ) else ProfileEdit(Modifier.weight(2 / 3f), vm, myTeams, myProfile, myTasks)
         Spacer(modifier = Modifier.width(16.dp))
 
     }
 }
+
 @Composable
-fun ColumnLayout(vm: ProfileViewModel, myTeams:List<TeamPersonModel>, myProfile:PersonModel, myTasks:List<TaskPersonModel>,myReviews:List<ReviewModel>, allTeams:List<TeamModel>, taskDetails:List<TaskModel>) {
+fun ColumnLayout(
+    vm: ProfileViewModel,
+    myTeams: List<TeamPersonModel>,
+    myProfile: PersonModel,
+    myTasks: List<TaskPersonModel>,
+    myReviews: List<ReviewModel>,
+    allTeams: List<TeamModel>,
+    taskDetails: List<TaskModel>,
+    signOut: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -532,14 +671,38 @@ fun ColumnLayout(vm: ProfileViewModel, myTeams:List<TeamPersonModel>, myProfile:
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if(vm.ly==Layouts.Default) ProfileImage(vm, Modifier.weight(1/3f), myProfile) else ImageEdit(vm, Modifier.weight(1/3f), myProfile)
-        if(vm.ly==Layouts.Default) ProfileDisplay( Modifier.weight(2/3f), vm, myTeams, myProfile, myTasks, myReviews, allTeams, taskDetails) else ProfileEdit( Modifier.weight(2/3f), vm, myTeams, myProfile, myTasks)
+        if (vm.ly == Layouts.Default) ProfileImage(
+            vm,
+            Modifier.weight(1 / 3f),
+            myProfile
+        ) else ImageEdit(vm, Modifier.weight(1 / 3f), myProfile)
+        if (vm.ly == Layouts.Default) ProfileDisplay(
+            Modifier.weight(2 / 3f),
+            vm,
+            myTeams,
+            myProfile,
+            myTasks,
+            myReviews,
+            allTeams,
+            taskDetails,
+            signOut
+        ) else ProfileEdit(Modifier.weight(2 / 3f), vm, myTeams, myProfile, myTasks)
     }
 }
 
 
 @Composable
-fun ProfileDisplay(modifier: Modifier, vm: ProfileViewModel, myTeams:List<TeamPersonModel>, myProfile:PersonModel = PersonModel(), myTasks:List<TaskPersonModel>,myReviews:List<ReviewModel>, allTeams:List<TeamModel>, taskDetails:List<TaskModel>) {
+fun ProfileDisplay(
+    modifier: Modifier,
+    vm: ProfileViewModel,
+    myTeams: List<TeamPersonModel>,
+    myProfile: PersonModel = PersonModel(),
+    myTasks: List<TaskPersonModel>,
+    myReviews: List<ReviewModel>,
+    allTeams: List<TeamModel>,
+    taskDetails: List<TaskModel>,
+    signOut: () -> Unit
+) {
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     var scrollToPosition by remember { mutableStateOf(0F) }
@@ -554,17 +717,35 @@ fun ProfileDisplay(modifier: Modifier, vm: ProfileViewModel, myTeams:List<TeamPe
             Text(text = myProfile.nickName, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
             Text(text = myProfile.location, fontWeight = FontWeight.SemiBold)
         }
-        Column (
+        Column(
             modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
-                .verticalScroll(scrollState)){
+                .verticalScroll(scrollState)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                RatingBar(rating = vm.avgRating)
+                Column(
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Button(
+                        onClick = {
+                            signOut()
+                            vm.setLogoutUUIDValue()
+                        },
+//                        colors = ButtonDefaults.buttonColors(Color.White),
+                    ) {
+                        Text(
+                            text = "Logout",
+//                            color = Color.Red
+                        )
+                    }
+                    RatingBar(rating = vm.avgRating)
+                }
             }
             Spacer(modifier = Modifier.height(4.dp))
             Row(
@@ -640,7 +821,7 @@ fun ProfileDisplay(modifier: Modifier, vm: ProfileViewModel, myTeams:List<TeamPe
                             Spacer(Modifier.width(8.dp))
 
                             Text(
-                                text = "+${myTasks.count { it2->taskDetails.firstOrNull({it.id==it2.taskId})?.status==TeamManagementModel.TaskState.Done }}",
+                                text = "+${myTasks.count { it2 -> taskDetails.firstOrNull({ it.id == it2.taskId })?.status == TeamManagementModel.TaskState.Done }}",
                                 color = Color.White,
                                 style = MaterialTheme.typography.displaySmall
                             )
@@ -791,7 +972,7 @@ fun ProfileDisplay(modifier: Modifier, vm: ProfileViewModel, myTeams:List<TeamPe
                             .background(Color(color)),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        allTeams.firstOrNull({it.id==team.teamId})?.let {
+                        allTeams.firstOrNull({ it.id == team.teamId })?.let {
                             Text(
                                 text = it.name,
                                 modifier = Modifier.weight(1 / 6f),
@@ -806,7 +987,7 @@ fun ProfileDisplay(modifier: Modifier, vm: ProfileViewModel, myTeams:List<TeamPe
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "${myTasks.count { it2->taskDetails.firstOrNull({it.id==it2.taskId})?.teamId==team.teamId }}",
+                            text = "${myTasks.count { it2 -> taskDetails.firstOrNull({ it.id == it2.taskId })?.teamId == team.teamId }}",
                             modifier = Modifier.weight(1 / 6f),
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center
@@ -867,7 +1048,7 @@ fun ProfileDisplay(modifier: Modifier, vm: ProfileViewModel, myTeams:List<TeamPe
                     textDecoration = TextDecoration.Underline
                 )
                 Text(
-                    text =" ${myTasks.count { it2->taskDetails.firstOrNull({it.id==it2.taskId})?.status==TeamManagementModel.TaskState.Done }}",
+                    text = " ${myTasks.count { it2 -> taskDetails.firstOrNull({ it.id == it2.taskId })?.status == TeamManagementModel.TaskState.Done }}",
                     style = TextStyle(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
@@ -980,7 +1161,9 @@ fun ProfileDisplay(modifier: Modifier, vm: ProfileViewModel, myTeams:List<TeamPe
                     fontWeight = FontWeight.SemiBold,
                     color = Color.LightGray
                 )
-            if (me.id!=myProfile.id)TextButton(onClick = { vm.addReview = true; vm.reviewError=false }) {
+            if (me.id != myProfile.id) TextButton(onClick = {
+                vm.addReview = true; vm.reviewError = false
+            }) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1000,11 +1183,17 @@ fun ProfileDisplay(modifier: Modifier, vm: ProfileViewModel, myTeams:List<TeamPe
 
 
 @Composable
-fun ProfileEdit(modifier: Modifier, vm: ProfileViewModel = viewModel(), myTeams:List<TeamPersonModel>, myProfile:PersonModel = PersonModel(), myTasks:List<TaskPersonModel>){
+fun ProfileEdit(
+    modifier: Modifier,
+    vm: ProfileViewModel = viewModel(),
+    myTeams: List<TeamPersonModel>,
+    myProfile: PersonModel = PersonModel(),
+    myTasks: List<TaskPersonModel>
+) {
 
-    val me by  vm.me.collectAsState()
+    val me by vm.me.collectAsState()
 
-    if (vm.isEditing==false){
+    if (vm.isEditing == false) {
         vm.setNameValue(me.name)
         vm.setSurnameValue(me.surname)
         vm.setNickNameValue(me.nickName)
@@ -1012,78 +1201,172 @@ fun ProfileEdit(modifier: Modifier, vm: ProfileViewModel = viewModel(), myTeams:
         vm.setEmailValue(me.email)
         vm.setTelephoneValue(me.telephone)
         vm.setLocationValue(me.location)
-        vm.isEditing=true
+        vm.isEditing = true
     }
 
-    Column (modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier.verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
 
-        OutlinedTextField(value = vm.nickName,  onValueChange = {vm.setNickNameValue(it)}, label = { Text(
-            text = "Nickname",
-        )}, leadingIcon = { Icon(imageVector = Icons.Default.EmojiPeople, contentDescription = "Remove")}, colors = OutlinedTextFieldDefaults.colors(
-            unfocusedBorderColor = if (vm.nickNameError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
-            unfocusedLabelColor = if (vm.nickNameError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
-        ))
-        if(vm.nickNameError.isNotBlank()){
+        OutlinedTextField(
+            value = vm.nickName,
+            onValueChange = { vm.setNickNameValue(it) },
+            label = {
+                Text(
+                    text = "Nickname",
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.EmojiPeople,
+                    contentDescription = "Remove"
+                )
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = if (vm.nickNameError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
+                unfocusedLabelColor = if (vm.nickNameError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
+            )
+        )
+        if (vm.nickNameError.isNotBlank()) {
             Text(text = vm.nickNameError, color = MaterialTheme.colorScheme.error)
         }
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(value = vm.location, onValueChange = {vm.setLocationValue(it)}, label = { Text(
-            text = "Location"
-        )}, leadingIcon = { Icon(imageVector = Icons.Default.LocationCity, contentDescription = "Remove")}, colors = OutlinedTextFieldDefaults.colors(
-            unfocusedBorderColor = if (vm.locationError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
-            unfocusedLabelColor = if (vm.locationError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
-        ))
-        if(vm.locationError.isNotBlank()){
+        OutlinedTextField(
+            value = vm.location,
+            onValueChange = { vm.setLocationValue(it) },
+            label = {
+                Text(
+                    text = "Location"
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.LocationCity,
+                    contentDescription = "Remove"
+                )
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = if (vm.locationError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
+                unfocusedLabelColor = if (vm.locationError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
+            )
+        )
+        if (vm.locationError.isNotBlank()) {
             Text(text = vm.locationError, color = MaterialTheme.colorScheme.error)
         }
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(value = vm.name, onValueChange = {vm.setNameValue(it)}, label = { Text(
-            text = "Name"
-        )}, leadingIcon = { Icon(imageVector = Icons.Default.Person, contentDescription = "Remove")}, colors = OutlinedTextFieldDefaults.colors(
-            unfocusedBorderColor = if (vm.nameError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
-            unfocusedLabelColor = if (vm.nameError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
-        ))
-        if(vm.nameError.isNotBlank()){
+        OutlinedTextField(
+            value = vm.name,
+            onValueChange = { vm.setNameValue(it) },
+            label = {
+                Text(
+                    text = "Name"
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = "Remove"
+                )
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = if (vm.nameError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
+                unfocusedLabelColor = if (vm.nameError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
+            )
+        )
+        if (vm.nameError.isNotBlank()) {
             Text(text = vm.nameError, color = MaterialTheme.colorScheme.error)
         }
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(value = vm.surname, onValueChange = {vm.setSurnameValue(it)}, label = { Text(
-            text = "Surname"
-        )}, leadingIcon = { Icon(imageVector = Icons.Default.Person, contentDescription = "Remove")}, colors = OutlinedTextFieldDefaults.colors(
-            unfocusedBorderColor = if (vm.surnameError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
-            unfocusedLabelColor = if (vm.surnameError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
-        ))
-        if(vm.surnameError.isNotBlank()){
+        OutlinedTextField(
+            value = vm.surname,
+            onValueChange = { vm.setSurnameValue(it) },
+            label = {
+                Text(
+                    text = "Surname"
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = "Remove"
+                )
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = if (vm.surnameError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
+                unfocusedLabelColor = if (vm.surnameError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
+            )
+        )
+        if (vm.surnameError.isNotBlank()) {
             Text(text = vm.surnameError, color = MaterialTheme.colorScheme.error)
         }
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(value = vm.email, onValueChange = {vm.setEmailValue(it)}, label = { Text(
-            text = "E-mail"
-        )}, leadingIcon = { Icon(imageVector = Icons.Default.Email, contentDescription = "Remove")}, colors = OutlinedTextFieldDefaults.colors(
-            unfocusedBorderColor = if (vm.emailError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
-            unfocusedLabelColor = if (vm.emailError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
-        ))
-        if(vm.emailError.isNotBlank()){
+        OutlinedTextField(
+            value = vm.email,
+            onValueChange = { vm.setEmailValue(it) },
+            label = {
+                Text(
+                    text = "E-mail"
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Email,
+                    contentDescription = "Remove"
+                )
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = if (vm.emailError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
+                unfocusedLabelColor = if (vm.emailError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
+            )
+        )
+        if (vm.emailError.isNotBlank()) {
             Text(text = vm.emailError, color = MaterialTheme.colorScheme.error)
         }
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(value = vm.telephone, onValueChange = {vm.setTelephoneValue(it)}, label = { Text(
-            text = "Telephone"
-        )}, leadingIcon = { Icon(imageVector = Icons.Default.Phone, contentDescription = "Remove")}, colors = OutlinedTextFieldDefaults.colors(
-            unfocusedBorderColor = if (vm.telephoneError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
-            unfocusedLabelColor = if (vm.telephoneError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
-        ))
-        if(vm.telephoneError.isNotBlank()){
+        OutlinedTextField(
+            value = vm.telephone,
+            onValueChange = { vm.setTelephoneValue(it) },
+            label = {
+                Text(
+                    text = "Telephone"
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Phone,
+                    contentDescription = "Remove"
+                )
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = if (vm.telephoneError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
+                unfocusedLabelColor = if (vm.telephoneError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
+            )
+        )
+        if (vm.telephoneError.isNotBlank()) {
             Text(text = vm.telephoneError, color = MaterialTheme.colorScheme.error)
         }
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(value = vm.description, onValueChange = {vm.setDescriptionValue(it)}, label = { Text(
-            text = "Description"
-        )}, leadingIcon = { Icon(imageVector = Icons.Default.Description, contentDescription = "Remove")}, colors = OutlinedTextFieldDefaults.colors(
-            unfocusedBorderColor = if (vm.descriptionError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
-            unfocusedLabelColor = if (vm.descriptionError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
-        ))
-        if(vm.descriptionError.isNotBlank()){
+        OutlinedTextField(
+            value = vm.description,
+            onValueChange = { vm.setDescriptionValue(it) },
+            label = {
+                Text(
+                    text = "Description"
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Description,
+                    contentDescription = "Remove"
+                )
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = if (vm.descriptionError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue,
+                unfocusedLabelColor = if (vm.descriptionError.isNotBlank()) MaterialTheme.colorScheme.error else Color.Blue
+            )
+        )
+        if (vm.descriptionError.isNotBlank()) {
             Text(text = vm.descriptionError, color = MaterialTheme.colorScheme.error)
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -1093,7 +1376,11 @@ fun ProfileEdit(modifier: Modifier, vm: ProfileViewModel = viewModel(), myTeams:
 
 
 @Composable
-fun ProfileInitials(vm: ProfileViewModel = viewModel(), modifier: Modifier, myProfile: PersonModel){
+fun ProfileInitials(
+    vm: ProfileViewModel = viewModel(),
+    modifier: Modifier,
+    myProfile: PersonModel
+) {
     val initials = extractInitials(myProfile.name + " " + myProfile.surname)
     Box(
         modifier = modifier
@@ -1116,9 +1403,10 @@ fun ProfileInitials(vm: ProfileViewModel = viewModel(), modifier: Modifier, myPr
 @Composable
 fun ProfileImage(vm: ProfileViewModel, modifier: Modifier, myProfile: PersonModel) {
     if (vm.imageUri != null) {
-        Box(modifier = modifier
-            .aspectRatio(1f)
-            .clip(CircleShape),
+        Box(
+            modifier = modifier
+                .aspectRatio(1f)
+                .clip(CircleShape),
             contentAlignment = Alignment.Center
         ) {
             AsyncImage(
@@ -1128,15 +1416,14 @@ fun ProfileImage(vm: ProfileViewModel, modifier: Modifier, myProfile: PersonMode
                 contentScale = ContentScale.Crop,
             )
         }
-    }
-    else {
+    } else {
         ProfileInitials(vm, modifier, myProfile)
     }
 }
 
 @Composable
 fun ImageEdit(vm: ProfileViewModel = viewModel(), modifier: Modifier, myProfile: PersonModel) {
-    Box(modifier = modifier.aspectRatio(1f), contentAlignment = Alignment.BottomEnd){
+    Box(modifier = modifier.aspectRatio(1f), contentAlignment = Alignment.BottomEnd) {
         ProfileImage(vm, modifier, myProfile)
         BottomSheetMenu(vm)
     }
@@ -1152,14 +1439,16 @@ fun BottomSheetMenu(vm: ProfileViewModel = viewModel()) {
     val cameraPermissionState = rememberPermissionState(
         android.Manifest.permission.CAMERA
     ) { isGranted: Boolean ->
-        if (isGranted) { vm.camera() }
+        if (isGranted) {
+            vm.camera()
+        }
     }
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         vm.setImage(uri)
     }
-    Box(){
+    Box() {
         Icon(
             imageVector = Icons.Default.CameraAlt,
             contentDescription = "Camera",
@@ -1182,46 +1471,50 @@ fun BottomSheetMenu(vm: ProfileViewModel = viewModel()) {
             Column(
                 modifier = Modifier.padding(16.dp),
             ) {
-                Row (modifier = Modifier
+                Row(modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
                         if (cameraPermissionState.status.isGranted) {
                             println("QUIIII")
                             vm.camera()
                         } else {
-                            println("QUIIIIDje "+ cameraPermissionState.status)
+                            println("QUIIIIDje " + cameraPermissionState.status)
                             cameraPermissionState.launchPermissionRequest()
                         }
                     }) {
                     Spacer(modifier = Modifier.width(16.dp))
-                    Icon(imageVector = Icons.Default.CameraAlt,
+                    Icon(
+                        imageVector = Icons.Default.CameraAlt,
                         contentDescription = "Camera",
-                        tint = Color.DarkGray)
+                        tint = Color.DarkGray
+                    )
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(text = "Take a picture", color = Color.DarkGray)
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                Row (modifier = Modifier
+                Row(modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
                         launcher.launch("image/*")
                     }) {
                     Spacer(modifier = Modifier.width(16.dp))
-                    Icon(imageVector = Icons.Default.Image,
+                    Icon(
+                        imageVector = Icons.Default.Image,
                         contentDescription = "Gallery",
-                        tint = Color.DarkGray)
+                        tint = Color.DarkGray
+                    )
                     Spacer(modifier = Modifier.width(16.dp))
                     Text(text = "Select From Gallery", color = Color.DarkGray)
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                Row (modifier = Modifier
+                Row(modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
                         if (vm.imageUri != null) {
                             vm.setImage(null)
                             vm.setColorProfileValue()
                         }
-                    }){
+                    }) {
                     Spacer(modifier = Modifier.width(16.dp))
                     Icon(imageVector = Icons.Default.Remove, contentDescription = "Remove")
                     Spacer(modifier = Modifier.width(16.dp))

@@ -778,6 +778,12 @@ class TeamManagementModel(val context: Context) {
             _curr_profile.value = cp
         }
     }
+    fun setCurrPriofileByMail(value: List<PersonModel>, mail: String){
+        val cp = value.find { it.email == mail }
+        if (cp != null){
+            _curr_profile.value = cp
+        }
+    }
 
     @RequiresApi(Build.VERSION_CODES.O)
     private val _teams: MutableStateFlow<List<Team>> = MutableStateFlow(listOf())//createTeams(4, profiles.value))
