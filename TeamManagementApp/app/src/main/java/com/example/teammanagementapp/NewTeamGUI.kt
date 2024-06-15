@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.JoinFull
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,7 +58,7 @@ fun copyInviteLink(context: Context, inviteLink: String) {
     clipboardManager.setPrimaryClip(clip)
 }
 
-@RequiresApi(Build.VERSION_CODES.O)
+@RequiresApi(Build.VERSION_CODES.Q)
 @Composable
 fun NewTeam(vm: NewTeamViewModel = viewModel(factory = Factory(LocalContext.current))){
     val configuration = LocalConfiguration.current
@@ -141,7 +142,9 @@ fun ChangeImage(vm: NewTeamViewModel, modifier: Modifier) {
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        vm.setTeamImage(uri)
+        if (uri != null) {
+            vm.uploadTeamImageAndSaveData(uri)
+        }
     }
     Column(
         modifier = modifier.padding(16.dp)
@@ -272,5 +275,91 @@ fun AddTeamButton(vm: TeamsViewModel){
                     )
                 }
             }
+    }
+}
+
+
+@RequiresApi(Build.VERSION_CODES.O)
+@Composable
+fun JoinTeam(
+    vm: TeamsViewModel = viewModel(factory = Factory(LocalContext.current)),
+    teamName: String,
+    joinTeam: ()->Unit
+){
+    val configuration = LocalConfiguration.current
+
+
+
+    Dialog(
+        onDismissRequest = { vm.setJoinTeamDialog(false) },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false
+        ),
+    ) {
+        Surface(
+            modifier = Modifier.width(
+                (configuration.screenWidthDp *
+                        if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {0.9}
+                        else {0.6}).dp
+            ),
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Column(verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top=16.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Join Team",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+
+                }
+                Spacer(Modifier.size(16.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)){
+                    Text(text = "Do you want to join team ${teamName} as ${Role.Observer.name}?",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                Row(
+                    modifier = Modifier.width(180.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = {
+                        vm.setJoinTeamDialog(false)
+                    }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "cancel",
+                            tint = colors_2[2]
+                        )
+                    }
+                    TextButton(onClick = {
+                        joinTeam()
+                        vm.setJoinTeamDialog(false)
+                    }) {
+                        Text(
+                            text = "Join",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.LightGray,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
+
+                }
+
+            }
+            Spacer(Modifier.size(8.dp))
+        }
     }
 }

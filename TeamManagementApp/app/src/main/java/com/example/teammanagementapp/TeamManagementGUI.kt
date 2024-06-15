@@ -9,6 +9,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -52,6 +54,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.navigation.navDeepLink
 import com.example.teammanagementapp.login.GoogleSignInManager
 import com.example.teammanagementapp.login.LoginScreenModel
 import com.google.firebase.auth.FirebaseAuth
@@ -128,7 +131,7 @@ fun TeamManagementGUI (
                 description = it.first.description,
                 category = it.first.category,
                 color = stringToColor(it.first.color),
-                image = null,
+                image = it.first.image.toUri(),
                 invitation_link = it.first.invitation_link,
                 creation_date = it.first.creation_date,
                 state = TeamState.Default,
@@ -137,7 +140,7 @@ fun TeamManagementGUI (
                         Profile(it.second.id,
                             it.second.nickName,
                             stringToColor(it.second.color),
-                            null),
+                            if (it.second.image!="")it.second.image.toUri() else null),
                         Role.fromDisplayName(it.first.role)
                     )
                 }.toSet().toList())
@@ -450,11 +453,29 @@ fun Body(
         composable("calendar") {
             Text( text = "Calendar")
         }
-        composable("team") {
+
+        val uri = "https://www.team-management-mad24.com"
+
+        composable("team",
+            deepLinks = listOf(
+                navDeepLink {
+                    uriPattern = "$uri/{id}"
+                }
+            )) { backStackEntry ->
+            val id = backStackEntry.arguments?.getString("id")
+
             //Text( text = "team")
-            TeamsBody(snackBar, action, vmTeams)
+            Column{
+                //Text(text = id ?: "No id passed")
+                LaunchedEffect(id) {
+                    vmTeams.checkAndShowDialogIfNeeded(id)
+                }
+                TeamsBody(snackBar, action, vmTeams, id = id)
+            }
             //Test(navController)
         }
+
+
         composable("team/profile/{profileId}",
             arguments = listOf( navArgument("profileId"){type= NavType.StringType}
             )) {entry ->

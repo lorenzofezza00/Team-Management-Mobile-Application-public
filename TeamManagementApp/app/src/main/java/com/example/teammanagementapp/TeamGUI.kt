@@ -1,18 +1,23 @@
 package com.example.teammanagementapp
 
 import android.annotation.SuppressLint
+import android.content.ContentValues
+import android.content.res.Configuration
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Label
@@ -45,7 +51,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,6 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,12 +73,21 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.viewModelScope
+import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
+import co.yml.charts.common.extensions.isNotNull
 import coil.compose.AsyncImage
+import com.lightspark.composeqr.QrCodeView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.random.Random
 
@@ -81,7 +99,8 @@ fun TeamsBody(
     action: Actions,
     vmT: TeamsViewModel = viewModel(factory = Factory(LocalContext.current)),
     vmN: NewTeamViewModel = viewModel(factory = Factory(LocalContext.current)),
-    vmE: EditTeamViewModel = viewModel(factory = Factory(LocalContext.current))
+    vmE: EditTeamViewModel = viewModel(factory = Factory(LocalContext.current)),
+    id: String? = null
 ){
     val teams by vmT.teams.collectAsState()
     val curr_profile by vmT.curr_profile.collectAsState()
@@ -89,32 +108,22 @@ fun TeamsBody(
     val visibleState = remember { mutableStateListOf<Boolean>() }
     val oldSize = remember { mutableStateOf(-1) }
     var newTeamDialog = vmT.newTeamDialog.collectAsState()
+    var joinTeamDialog = vmT.joinTeamDialog.collectAsState()
 
     if (newTeamDialog.value == false) {
         LaunchedEffect(key1 = teams.size) {
-            // Handle visibility entering
-            /*if (teams.size > oldSize.value && oldSize.value != -1) {
-                visibleState[oldSize.value] = false
+            visibleState.clear()
+            teams.forEachIndexed { index, _ ->
                 visibleState.add(false)
                 delay(delayDuration)
-                visibleState[oldSize.value] = true
-                delay(delayDuration)
-                visibleState[teams.size] = true
-                oldSize.value = teams.size
-            } else {*/
-                visibleState.clear()
-                teams.forEachIndexed { index, _ ->
-                    visibleState.add(false)
-                    delay(delayDuration)
-                    visibleState[index] = true
-                }
-                visibleState.add(false)
-                delay(delayDuration)
-                visibleState[teams.size] = true
-                oldSize.value = teams.size
-            //}
+                visibleState[index] = true
+            }
+            visibleState.add(false)
+            delay(delayDuration)
+            visibleState[teams.size] = true
+            oldSize.value = teams.size
         }
-    } //else {for(i in 0..teams.size)visibleState.add(true)}
+    }
     Column {
         // SrcBar()
         LazyColumn(
@@ -146,20 +155,34 @@ fun TeamsBody(
     }
     if (newTeamDialog.value == true) {
         if (vmN.areAllFieldsEmpty()) {
+            val id = UUID.randomUUID().toString()
+            vmN.setTeamIdValue(id)
             vmN.setTeamName("New Team")
             vmN.setTeamMembers(
                 listOf(Member(UUID.randomUUID().toString(),
                     Profile(curr_profile.id, curr_profile.nickName,
                         stringToColor(curr_profile.color),
-                        null)
+                        null), role = Role.ProjectManager
                 ))
             )
-            vmN.setInvitationLink("https://example.com/invite/new/${vmT.getNewId()}/${Random.nextInt(4000, 8000)}")
+            vmN.setInvitationLink("https://www.team-management-mad24.com/${id}")
         }
         Log.d("NewT", "NewT")
         NewTeam(vmN)
     }
+    if (joinTeamDialog.value == true && id != null) {
+        val teamName = vmT.getTeams().collectAsState(initial = listOf()).value.find { it.id == id }?.name //teams.find { it.id ==  id}?.name
+        if (teamName != null){
+            JoinTeam(vmT, teamName, { vmT.joinTeam(id, curr_profile.id) })
+        }
+    }
+    val link = vmT.qrDialog.value
+    Log.d("link", link.toString())
+    if (link != null){
+        QRDialog(link, { vmT.setQrDialogValue(null) })
+    }
 }
+
 
 @RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
@@ -201,9 +224,13 @@ fun TeamCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             //if (team.state.value != TeamState.Edit){
-                Text(text = team.name, style = TextStyle(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold)
+                Text(text = team.name,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 20.sp
+                    ),
+                    modifier = Modifier.weight(2f)
                 )
             //}
             Spacer(Modifier.weight(1f))
@@ -244,6 +271,7 @@ fun TeamCard(
                     vmE.setTeamColor(team.color)
                     vmE.setTeamMembers(team.members)
                     vmE.setTeamOldMembers(team.members)
+                    vmE.setInvitationLink(team.invitation_link)
                 }
                 TeamEdit(vmE, id = team.id)
             }
@@ -255,6 +283,7 @@ fun TeamCard(
 @Composable
 fun ShowTeamDetails(team: Team, action: Actions, vm: TeamsViewModel) {
     val curr_profile by vm.curr_profile.collectAsState()
+    val allPeople by vm.people.collectAsState(initial = listOf())
     Column(
         modifier = Modifier
             .padding(16.dp, top = 0.dp)
@@ -320,6 +349,7 @@ fun ShowTeamDetails(team: Team, action: Actions, vm: TeamsViewModel) {
                         },
                     verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.size(8.dp))
+
                     ImagePic(member.profile, modifier = Modifier.size(32.dp))
                     Spacer(modifier = Modifier.size(16.dp))
                     Column {
@@ -428,6 +458,41 @@ fun MembersRow(members: List<Member>, visible: Boolean){
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.Q)
+@Composable
+fun QRDialog(invLink: String, closeDialog: () -> Unit){
+    val configuration = LocalConfiguration.current
+    Dialog(
+        onDismissRequest = { closeDialog() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false
+        ),
+    ) {
+        Surface(
+            modifier = Modifier
+                .size(
+                    (configuration.screenWidthDp *
+                            if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) { 0.9 }
+                            else { 0.45 }).dp
+                )
+                .padding(16.dp),
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                QrCodeView(
+                    data = invLink,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+    }
+}
+@OptIn(ExperimentalFoundationApi::class)
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Team, visible: Boolean, vmE: EditTeamViewModel) {
@@ -435,11 +500,18 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
     val delayDuration = 100L
     val settingsIcons = listOf(Icons.Default.Share, Icons.Default.Delete, Icons.Default.Edit)
     var deleteDialog by remember { mutableStateOf(false) }
+    var color by remember { mutableStateOf(Color.Black) }
+    val animatedColor by animateColorAsState(targetValue = color)
+
+    val scope = rememberCoroutineScope()
+
     DeleteConfirmationDialog(deleteDialog,
         onConfirmDelete =  {
-            vm.removeTeam(team.id)
+            vm.deleteTeam(team.id)
+            //vm.removeTeam(team.id)
             deleteDialog = !deleteDialog } ,
-        onCancelDelete =  { deleteDialog = !deleteDialog }
+        onCancelDelete =  {
+            deleteDialog = !deleteDialog }
     )
     Row(
         modifier = Modifier
@@ -472,6 +544,66 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
                 visible = visibleState.getOrNull(index) == true,
                 enter = scaleIn(),
                 exit = scaleOut()) {
+                when(icon){
+                    Icons.Default.Delete -> {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = icon.name,
+                            modifier = Modifier.clickable {
+                                if (team.state != TeamState.Edit) {
+                                    deleteDialog = !deleteDialog
+                                } else {
+                                    scope.launch {
+                                        color = Color.Red
+                                        delay(500)
+                                        color = Color.Black
+                                    }
+                                }
+                            },
+                            tint = animatedColor,
+                        )
+                    }
+                    Icons.Default.Share -> {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = icon.name,
+                            modifier = Modifier.combinedClickable(
+                                onClick = {
+                                    copyInviteLink(
+                                        context,
+                                        team.invitation_link
+                                    )
+                                    vm.setQrDialogValue(team.invitation_link)
+                                }
+                            )
+                        )
+                    }
+                    Icons.Default.Edit -> {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = icon.name,
+                            modifier = Modifier.clickable {
+                                if (team.state == TeamState.Edit) {
+                                    //vmE.updateTeam(team.id)
+                                    vmE.updateTeam(team.id)
+                                } else {
+                                    if(team.state == TeamState.Expanded && vm.teams.value.any { it.state == TeamState.Edit } == true){
+                                        snackBar()
+                                    }
+                                    else{
+                                        vm.setTeamState(team.id, TeamState.Edit)
+                                    }
+                                }
+                            },
+                            tint = if (team.state == TeamState.Edit &&
+                                icon == Icons.Default.Edit
+                            )
+                                Color.Blue
+                            else Color.Black
+                        )
+                    }
+                }
+                /*
                 if (icon == Icons.Default.Share || icon == Icons.Default.Delete) {
                     Icon(
                         imageVector = icon,
@@ -518,7 +650,7 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
                             Color.Blue
                         else Color.Black
                     )
-                }
+                }*/
             }
         }
     }
@@ -528,7 +660,9 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
 @SuppressLint("ResourceType")
 @Composable
 fun ImagePic(value: Displayable, modifier: Modifier = Modifier) {
-    if (value.image != null) {
+    println("IMAGEEE"+ value.image)
+    val image = if (value.image=="null".toUri())  null else value.image
+    if (image.isNotNull()) {
         Box(modifier = modifier
             .clip(CircleShape),
             contentAlignment = Alignment.Center

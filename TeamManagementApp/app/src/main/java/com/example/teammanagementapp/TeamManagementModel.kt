@@ -2,9 +2,13 @@ package com.example.teammanagementapp
 
 import android.content.ContentValues.TAG
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.util.Log
+import android.widget.ImageView
 import androidx.annotation.RequiresApi
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.example.teammanagementapp.models.AttachmentModel
 import com.example.teammanagementapp.models.CommentModel
 import com.example.teammanagementapp.models.MessageModel
@@ -23,10 +27,14 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.firestore
+import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageMetadata
+import com.google.firebase.storage.storage
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import java.util.UUID
 import kotlin.random.Random
 
 
@@ -62,6 +70,7 @@ class TeamManagementModel(val context: Context) {
     }
 
     private val db = Firebase.firestore
+    private val storage = Firebase.storage;
 
     // tasksRef
     private val tasksRef = db.collection("Tasks")
@@ -77,6 +86,7 @@ class TeamManagementModel(val context: Context) {
     private val teamPersonRef = db.collection("TeamPerson")
     private val reviewRef = db.collection("Reviews")
 
+
     //  personRef
     private val personRef = db.collection("Persons")
 
@@ -84,6 +94,78 @@ class TeamManagementModel(val context: Context) {
     private val teamRef = db.collection("Teams")
 
     // utils
+
+    fun uploadImageToFirebaseStorage(imageUri: Uri, onComplete: (String) -> Unit) {
+        val storageReference = FirebaseStorage.getInstance().reference
+        val imageRef = storageReference.child("profileImages/${UUID.randomUUID()}")
+
+        imageRef.putFile(imageUri)
+            .addOnSuccessListener {
+                imageRef.downloadUrl.addOnSuccessListener { uri ->
+                    val imageUrl = uri.toString()
+                    onComplete(imageUrl)
+                }
+            }
+            .addOnFailureListener { exception ->
+                // Gestisci l'errore
+            }
+    }
+
+    fun uploadAttachmentToFirebaseStorage(attachmentUri: Uri, onComplete: (String) -> Unit) {
+        val storageReference = FirebaseStorage.getInstance().reference
+        val attachmentRef = storageReference.child("attachments/${UUID.randomUUID()}")
+
+        attachmentRef.putFile(attachmentUri)
+            .addOnSuccessListener {
+                attachmentRef.downloadUrl.addOnSuccessListener { uri ->
+                    val attachmentUrl = uri.toString()
+                    onComplete(attachmentUrl)
+                }
+            }
+            .addOnFailureListener { exception ->
+                // Gestisci l'errore
+            }
+    }
+    fun savePersonWithImage(person: PersonModel, imageUrl: String) {
+        val personWithImage = person.copy(image = imageUrl)
+
+        personRef.document(personWithImage.id)
+            .set(personWithImage.toMap())
+            .addOnSuccessListener {
+                // Operazione riuscita
+            }
+            .addOnFailureListener { exception ->
+                // Gestisci l'errore
+            }
+    }
+
+    fun createAttachment( attachmentUrl: String, attachment: AttachmentModel) {
+
+        val newAttachment = attachment.copy(content = attachmentUrl)
+        attachmentRef
+            .document(newAttachment.id)
+            .set(newAttachment.toMap())
+            .addOnSuccessListener {
+                val id = newAttachment.id
+                Log.d(TAG, "attachment added with ID: $id")
+            }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Error adding attachment", e)
+            }
+    }
+    fun setPersonImageNull(person: PersonModel) {
+        val personWithImage = person.copy(image = "")
+
+        personRef.document(personWithImage.id)
+            .set(personWithImage.toMap())
+            .addOnSuccessListener {
+                // Operazione riuscita
+            }
+            .addOnFailureListener { exception ->
+                // Gestisci l'errore
+            }
+    }
+
 //
 //    private fun convertModelToHashMap(obj: Any ) : MutableMap<String, Any>{
 //
@@ -485,14 +567,11 @@ class TeamManagementModel(val context: Context) {
     // Teams management
     fun getTeams() = callbackFlow<List<TeamModel>> {
         teamRef
-            .get()
-            .addOnSuccessListener { res ->
-                for (document in res) {
-                    Log.d("Team", "${document.id} => ${document.data}")
+            .addSnapshotListener{
+                    r,e ->
+                if (r!=null){
+                    trySend(createMessage(r))
                 }
-                trySend(
-                    createMessage(res)
-                )
             }
         awaitClose()
     }
@@ -728,11 +807,11 @@ class TeamManagementModel(val context: Context) {
 
     fun getTeamPerson() = callbackFlow<List<TeamPersonModel>> {
         teamPersonRef
-            .get()
-            .addOnSuccessListener { res ->
-                trySend(
-                    createMessage(res)
-                )
+            .addSnapshotListener{
+                    r,e ->
+                if (r!=null){
+                    trySend(createMessage(r))
+                }
             }
         awaitClose()
     }
@@ -837,10 +916,16 @@ class TeamManagementModel(val context: Context) {
         _newTeamDialog.value = value
     }
 
+    private val _joinTeamDialog = MutableStateFlow(false)
+
+    val joinTeamDialog: StateFlow<Boolean> = _joinTeamDialog
+
+    fun setJoinTeamDialog(value: Boolean) {
+        _joinTeamDialog.value = value
+    }
     fun setTeams(value: List<Team>) {
         _teams.value = value
     }
-
 
 }
 
@@ -874,7 +959,7 @@ fun createTeams(value: Int, profiles: List<Profile>): List<Team> {
             category = ("Category ${i+1}"),
             state = (TeamState.Default),
             members = ( createMembers(i, profiles) ), //selectMembers(members, i)),
-            invitation_link = ("https://example.com/invite/existing/${i}/${Random.nextInt(4000, 8000)}")
+            invitation_link = ("https://www.team-management-mad24.com/${i}")
         )
         )
     }

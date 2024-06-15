@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -71,7 +72,9 @@ fun TeamEdit(vm: EditTeamViewModel = viewModel(factory = Factory(LocalContext.cu
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        vm.setTeamImage(uri)
+        if (uri != null) {
+            vm.uploadTeamImageAndSaveData(uri)
+        }
     }
 
     val members = vm.members.collectAsState()
@@ -88,7 +91,7 @@ fun TeamEdit(vm: EditTeamViewModel = viewModel(factory = Factory(LocalContext.cu
             Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
                 ImagePic(value = Profile("-1", vm.name.value, vm.color.value, vm.image.value), modifier = Modifier.size(128.dp))
                 // una volta aggiunta controlla che é ci sia e dai la possibilirà di rimuoverla
-                if (vm.image.value == null) {
+                if (vm.image.value == "null".toUri()) {
                     TextButton(onClick = {
                         launcher.launch("image/*")
                     }) {

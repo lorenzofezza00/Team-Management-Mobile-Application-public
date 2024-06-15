@@ -67,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
@@ -637,7 +638,7 @@ fun LoadChatScreen(
                             it.second.id,
                             it.second.nickName,
                             stringToColor(it.second.color),
-                            null
+                            if (it.second.image!="")it.second.image.toUri() else null
                         ),
                         //Role.valueOf(it.first.role)
                         Role.fromDisplayName(it.first.role)

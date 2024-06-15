@@ -8,6 +8,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.teammanagementapp.models.TeamModel
@@ -57,7 +58,7 @@ abstract class BaseTeamViewModel(val model: TeamManagementModel) : ViewModel() {
     var creation_date: Timestamp = Timestamp.now()
         private set
 
-    var invitation_link: MutableState<String> = mutableStateOf("https://example.com/invite")
+    var invitation_link: MutableState<String> = mutableStateOf("")
         private set
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -66,9 +67,19 @@ abstract class BaseTeamViewModel(val model: TeamManagementModel) : ViewModel() {
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
+    fun uploadTeamImageAndSaveData(imageUri: Uri) {
+        viewModelScope.launch {
+            model.uploadImageToFirebaseStorage(imageUri){ imageUrl ->
+                setTeamImage( imageUrl.toUri())
+            }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
     fun setTeamImage(value: Uri?) {
         image.value = value
     }
+
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun setTeamColor(value: Color) {
@@ -89,6 +100,10 @@ abstract class BaseTeamViewModel(val model: TeamManagementModel) : ViewModel() {
     @RequiresApi(Build.VERSION_CODES.O)
     fun setTeamMembers(value: List<Member>) {
         members.value = value
+    }
+
+    fun setInvitationLink(value: String) {
+        invitation_link.value = value
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -153,11 +168,18 @@ abstract class BaseTeamViewModel(val model: TeamManagementModel) : ViewModel() {
         category.value = ""
         state.value = TeamState.Default
     }
+
 }
 @RequiresApi(Build.VERSION_CODES.Q)
 
 class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
 
+    var teamId: MutableState<String> = mutableStateOf("")
+        private set
+
+    fun setTeamIdValue(value: String){
+        teamId.value = value
+    }
 
     fun addNewTeam(){
         val teamId = model.getNewId()
@@ -182,14 +204,10 @@ class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
         }
         model.setNewTeamDialog(value)
     }
-    fun setInvitationLink(value: String) {
-        invitation_link.value = value
-    }
 
     fun addTeam()  {
-        val teamId = UUID.randomUUID().toString()
         val teamModel = TeamModel(
-            teamId,
+            teamId.value,
             name.value,
             colorToString(color.value),
             image.value.toString(),
@@ -198,8 +216,9 @@ class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
             creation_date,
             invitation_link.value,
             )
+        Log.d("link", invitation_link.value)
         val teamPersonList = members.value.map { TeamPersonModel(it.id,
-            teamId, it.profile.id, it.role.toString()) }.toList()
+            teamId.value, it.profile.id, it.role.toString()) }.toList()
 
         viewModelScope.launch {
             model.addTeam(teamModel).collect { result ->
@@ -210,6 +229,7 @@ class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
                 }
             }
         }
+
         for (teamPerson in teamPersonList) {
             viewModelScope.launch {
                 model.addTeamPerson(teamPerson).collect { result ->

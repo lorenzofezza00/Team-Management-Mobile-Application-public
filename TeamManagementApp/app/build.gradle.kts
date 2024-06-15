@@ -65,6 +65,10 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.perf.ktx)
     implementation(libs.firebase.common.ktx)
+    implementation(libs.firebase.storage.ktx)
+    implementation (libs.okhttp)
+    implementation (libs.glide)
+    annotationProcessor (libs.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -93,6 +97,9 @@ dependencies {
 
     // Charts
     implementation("co.yml:ycharts:2.1.0")
+
+    // QR code
+    implementation(libs.compose.qr.code)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

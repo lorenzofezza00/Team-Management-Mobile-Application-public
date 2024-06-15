@@ -2,6 +2,8 @@ package com.example.teammanagementapp
 
 import android.content.ContentValues
 import android.content.ContentValues.TAG
+import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -91,6 +93,14 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.UUID
+import android.os.Environment
+import android.provider.MediaStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+import java.io.InputStream
 
 
 @RequiresApi(Build.VERSION_CODES.Q)
@@ -130,7 +140,13 @@ class TaskViewModel(val model: TeamManagementModel) : ViewModel() {
 
     var editing by mutableStateOf("-1")
 
-
+    fun uploadAttachmentAndSaveData(attachmentUri: Uri, attachment: AttachmentModel) {
+        viewModelScope.launch {
+            model.uploadAttachmentToFirebaseStorage(attachmentUri){ attachmentUrl ->
+                model.createAttachment(attachmentUrl, attachment)
+            }
+        }
+    }
 
     fun updateBasicTaskInfo(task: TaskModel, title : String, description:String, tag:String, exp:Instant? =null) {
         val timestamp = if (exp != null) {
@@ -208,21 +224,8 @@ class TaskViewModel(val model: TeamManagementModel) : ViewModel() {
         }
     }
 
-    fun addNewAttachment(task: TaskModel, attachment: ByteArray, name:String, type:String, person: String) {
-        val newComment = AttachmentModel(
-        )
-        viewModelScope.launch {
-            model.addAttachment(newComment).collect { result ->
-                if (result.isNotEmpty()) {
-                    Log.d(TAG, "assignes added successfully")
-                } else {
-                    Log.w(TAG, "Error updating task")
-                }
-            }
-        }
-    }
 
-    fun addToHistory(task: TaskModel, type: TeamManagementModel.TaskActionType, data:String, person: String ="1") {
+    fun addToHistory(task: TaskModel, type: TeamManagementModel.TaskActionType, data:String, person: String) {
         val actionToAdd = TaskActionModel(
             UUID.randomUUID().toString(),
             task.id,
@@ -334,27 +337,61 @@ class TaskViewModel(val model: TeamManagementModel) : ViewModel() {
         }
     }
 
+    fun getFileExtensionFromMimeType(mimeType: String): String {
+        val mimeTypeMap = mapOf(
+            "image/jpeg" to "jpg",
+            "image/png" to "png",
+            "application/pdf" to "pdf",
+            "text/plain" to "txt",
+            // Aggiungi altri tipi MIME e le loro estensioni qui se necessario
+        )
+        return mimeTypeMap[mimeType] ?: "bin"
+    }
+    suspend fun downloadAndSaveFileToDownloads(context: Context, url: String, fileName: String, mimeType: String) {
+        withContext(Dispatchers.IO) {
+            val client = OkHttpClient()
+            val request = Request.Builder().url(url).build()
 
-//    @RequiresApi(Build.VERSION_CODES.Q)
-//    fun saveFileToDevice(context: Context, attachment: Attachment): Uri? {
-//        val contentValues = ContentValues().apply {
-//            put(MediaStore.MediaColumns.DISPLAY_NAME, attachment.text)
-//            put(MediaStore.MediaColumns.MIME_TYPE, attachment.type)
-//        }
-//
-//        val contentResolver = context.contentResolver
-//        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
-//
-//        uri?.let { targetUri ->
-//            contentResolver.openOutputStream(targetUri)?.use { outputStream ->
-//                outputStream.write(attachment.value)
-//                outputStream.flush()
-//                return targetUri
-//            }
-//        }
-//
-//        return null
-//    }
+            val fileExtension = getFileExtensionFromMimeType(mimeType)
+            val fullFileName = "$fileName.$fileExtension"
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("Unexpected code $response")
+
+                val inputStream: InputStream? = response.body?.byteStream()
+
+                val contentValues = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fullFileName)
+                    put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                }
+
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
+
+                uri?.let {
+                    resolver.openOutputStream(it).use { outputStream ->
+                        inputStream?.use { input ->
+                            outputStream?.use { output ->
+                                input.copyTo(output)
+                            }
+                        }
+                    }
+                } ?: throw IOException("Failed to create new MediaStore record.")
+            }
+        }
+    }
+
+    fun saveFileToDevice(context: Context, attachment: AttachmentModel) {
+        val url = attachment.content
+        val fileName = attachment.documentName // Use the document name
+        val fileType = attachment.fileType // Use the file type
+
+
+        viewModelScope.launch {
+            downloadAndSaveFileToDownloads(context, url, fileName, fileType)
+        }
+    }
 
     fun resetEditField(){
         setEditTitleValue("")
@@ -450,6 +487,12 @@ fun TaskPreview( task:TaskModel,vm:TaskViewModel = viewModel(factory = Factory(L
         }
         else{
             vm.setStatusValue(task, TeamManagementModel.TaskState.BackLog)
+            vm.addToHistory(
+                task,
+                TeamManagementModel.TaskActionType.StateChange,
+                TeamManagementModel.TaskState.BackLog.name,
+                "Expired Task"
+            )
         }
     }
 
@@ -461,8 +504,6 @@ fun TaskPreview( task:TaskModel,vm:TaskViewModel = viewModel(factory = Factory(L
     }
     if (vm.editing==task.id) setEdit()
 
-//    val trigger =vm.trigger
-//    if (trigger)
     when (layout) {
         TeamManagementModel.TaskLayouts.Default -> TaskDetails(vm, task, { setDefault() }, { setEdit() }, teamPeople, taskAssignees, taskAttachments, tasksComments, taskActions, allPeople)
         TeamManagementModel.TaskLayouts.Edit ->TaskEdit(vm, task, { setDefault() }, { setEdit() }, teamPeople, taskAssignees, taskAttachments, tasksComments, taskActions, allPeople)
@@ -567,12 +608,20 @@ fun TaskDetails(vm:TaskViewModel, task: TaskModel, setDefault:()->Unit, setEdit:
                 ){
                     Icon(imageVector = Icons.Default.Timer, contentDescription = "Expire Date")
                     Spacer(Modifier.width(4.dp))
-                    Text(text = if (task.expirationDate > Timestamp.now()){
-                        ""+ ChronoUnit.DAYS.between(LocalDateTime.now(),
-                            task.expirationDate.toInstant().atZone(ZoneId.systemDefault())
-                                ?.toLocalDateTime() ?: LocalDateTime.now()
-                        ) + " days left"
-                    }
+                    Text(text =  if (ChronoUnit.DAYS.between(
+                            task.expirationDate.toInstant()
+                                .atZone(ZoneId.systemDefault())
+                                .toLocalDateTime(),
+                            LocalDateTime.now()
+                        )
+                            .toInt() == 0
+                    ) "expires today"
+                    else if (task.expirationDate > Timestamp.now()){
+                            ""+ ChronoUnit.DAYS.between(LocalDateTime.now(),
+                                task.expirationDate.toInstant().atZone(ZoneId.systemDefault())
+                                    ?.toLocalDateTime() ?: LocalDateTime.now()
+                            ) + " days left"
+                        }
                     else{
                         "Expired"
                     })
@@ -652,28 +701,38 @@ fun TaskDetails(vm:TaskViewModel, task: TaskModel, setDefault:()->Unit, setEdit:
                                                             verticalAlignment = Alignment.CenterVertically
                                                         ) {
                                                             if (action.type == TeamManagementModel.TaskActionType.AddMember.name || action.type == TeamManagementModel.TaskActionType.RemoveMember.name) {
-                                                                AsyncImage(
-                                                                    model = vm.getImageFromNick(
-                                                                        action.data
-                                                                    )?.let {
-                                                                        LocalContext.current.resources.getDrawable(
-                                                                            it,
-                                                                            null
-                                                                        )
-                                                                    },
-                                                                    contentDescription = "Profile Image",
-                                                                    modifier = Modifier
-                                                                        .size(
-                                                                            width = 24.dp,
-                                                                            height = 24.dp
-                                                                        )
-                                                                        .clip(shape = CircleShape),
-                                                                    contentScale = ContentScale.Crop,
-                                                                )
-                                                                Spacer(modifier = Modifier.width(8.dp))
-                                                            }
+                                                                ProfileImage(modifier = Modifier
+                                                                    .size(
+                                                                        width = 24.dp,
+                                                                        height = 24.dp
+                                                                    )
+                                                                    .clip(shape = CircleShape), myProfile = allPeople.first { it.id == action.data })
 
-                                                            Text(
+//                                                                AsyncImage(
+//                                                                    model = vm.getImageFromNick(
+//                                                                        action.data
+//                                                                    )?.let {
+//                                                                        LocalContext.current.resources.getDrawable(
+//                                                                            it,
+//                                                                            null
+//                                                                        )
+//                                                                    },
+//                                                                    contentDescription = "Profile Image",
+//                                                                    modifier = Modifier
+//                                                                        .size(
+//                                                                            width = 24.dp,
+//                                                                            height = 24.dp
+//                                                                        )
+//                                                                        .clip(shape = CircleShape),
+//                                                                    contentScale = ContentScale.Crop,
+//                                                                )
+                                                                Spacer(modifier = Modifier.width(8.dp))
+                                                                Text(
+                                                                    text = "" + allPeople.first { it.id == action.data }.nickName,
+                                                                    fontWeight = FontWeight.SemiBold
+                                                                )
+                                                            }
+                                                            else Text(
                                                                 text = "" + action.data,
                                                                 fontWeight = FontWeight.SemiBold
                                                             )
@@ -694,17 +753,22 @@ fun TaskDetails(vm:TaskViewModel, task: TaskModel, setDefault:()->Unit, setEdit:
                                                                 "Today: "
                                                             } else {
                                                                 "" + ChronoUnit.DAYS.between(
-                                                                    LocalDateTime.now(),
                                                                     action.date.toInstant()
                                                                         .atZone(ZoneId.systemDefault())
-                                                                        .toLocalDateTime()
-                                                                ) + "Days Ago "
+                                                                        .toLocalDateTime(),
+                                                                    LocalDateTime.now()
+                                                                ) + " Days Ago "
                                                             },
                                                             fontWeight = FontWeight.SemiBold
                                                         )
-                                                        Text(
-                                                            text = "By " + allPeople.first({it.id == action.personId}).nickName
-                                                        )
+                                                        if (action.personId=="Expired Task")
+                                                            Text(
+                                                                text =  action.personId
+                                                            )
+                                                        else
+                                                            Text(
+                                                                text = "By " + allPeople.first({it.id == action.personId}).nickName
+                                                            )
                                                     }
                                                 }
 
@@ -737,14 +801,18 @@ fun TaskDetails(vm:TaskViewModel, task: TaskModel, setDefault:()->Unit, setEdit:
                     else{
                         Row {
                             for (person in taskAssignees){
-                                AsyncImage(
-                                    model = vm.getImageFromNick(person.personId)?.let { LocalContext.current.resources.getDrawable(it, null) },
-                                    contentDescription = "Profile Image",
-                                    modifier = Modifier
-                                        .size(width = 24.dp, height = 24.dp)
-                                        .clip(shape = CircleShape),
-                                    contentScale = ContentScale.Crop,
-                                )
+                                ProfileImage(modifier = Modifier
+                                    .size(width = 24.dp, height = 24.dp)
+                                    .clip(shape = CircleShape), myProfile = allPeople.first { it.id == person.personId })
+
+//                                AsyncImage(
+//                                    model = vm.getImageFromNick(person.personId)?.let { LocalContext.current.resources.getDrawable(it, null) },
+//                                    contentDescription = "Profile Image",
+//                                    modifier = Modifier
+//                                        .size(width = 24.dp, height = 24.dp)
+//                                        .clip(shape = CircleShape),
+//                                    contentScale = ContentScale.Crop,
+//                                )
                             }
                         }
                     }
@@ -765,15 +833,19 @@ fun TaskDetails(vm:TaskViewModel, task: TaskModel, setDefault:()->Unit, setEdit:
     }
 }
 
+@OptIn(ExperimentalPermissionsApi::class)
 @RequiresApi(Build.VERSION_CODES.Q)
 @Composable
 fun AttachSection(vm:TaskViewModel, task: TaskModel, taskAttachments: List<AttachmentModel>, allPeople: List<PersonModel>) {
     var showAttachDialog by remember { mutableStateOf(false) }
-    var selectedDocument: ByteArray? by remember { mutableStateOf(null) }
-    var selectedPath: String? by remember { mutableStateOf(null) }
+    var selectedDocument: String? by remember { mutableStateOf(null) }
+    var selectedPath: Uri? by remember { mutableStateOf(null) }
     var selectedFileType: String? by remember { mutableStateOf(null) }
     val context= LocalContext.current
     val myProfile by vm.myProfile.collectAsState()
+    val permissionState = rememberPermissionState(
+    android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+    )
 
 
     Column(
@@ -802,23 +874,31 @@ fun AttachSection(vm:TaskViewModel, task: TaskModel, taskAttachments: List<Attac
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            AsyncImage(
-                                model = vm.getImageFromNick(attachment.personId)
-                                    .let { LocalContext.current.resources.getDrawable(it, null) },
-                                contentDescription = "Profile Image",
-                                modifier = Modifier
-                                    .size(width = 24.dp, height = 24.dp)
-                                    .clip(shape = CircleShape),
-                                contentScale = ContentScale.Crop,
-                            )
+                            ProfileImage(modifier = Modifier
+                                .size(width = 24.dp, height = 24.dp)
+                                .clip(shape = CircleShape), myProfile = allPeople.first { it.id == attachment.personId })
+
+//                            AsyncImage(
+//                                model = vm.getImageFromNick(attachment.personId)
+//                                    .let { LocalContext.current.resources.getDrawable(it, null) },
+//                                contentDescription = "Profile Image",
+//                                modifier = Modifier
+//                                    .size(width = 24.dp, height = 24.dp)
+//                                    .clip(shape = CircleShape),
+//                                contentScale = ContentScale.Crop,
+//                            )
                             Row {
                                 Text(
-                                    text = "" + allPeople.first({it.id==attachment.personId}).nickName,
+                                    text = "" + attachment.documentName,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Icon(imageVector = Icons.Default.Download, contentDescription = "download", modifier = Modifier.clickable {
- //                                   vm.saveFileToDevice(context,attachment)
+                                    if (permissionState.status.isGranted) {
+                                        vm.saveFileToDevice(context, attachment)
+                                    } else {
+                                        permissionState.launchPermissionRequest()
+                                    }
                                 })
                             }
                             
@@ -883,13 +963,19 @@ fun AttachSection(vm:TaskViewModel, task: TaskModel, taskAttachments: List<Attac
                     showAttachDialog = false
                 },
                 onConfirm = {
-                    selectedDocument?.let { document ->
-                        selectedPath?.let { path ->
-                            selectedFileType?.let { fileType ->
-                                vm.addNewAttachment(task, document, path, fileType, myProfile.id)
+                    selectedPath?.let {
+                        selectedDocument?.let {
+                            it1 -> selectedFileType?.let {
+                                it2 -> AttachmentModel(id = UUID.randomUUID().toString(), taskId = task.id, personId = myProfile.id, documentName = it1, fileType = it2, loadedDate = Timestamp.now()) } }
+                            ?.let { it3 ->
+                                vm.uploadAttachmentAndSaveData(it,
+                                    it3
+                                )
                             }
-                        }
                     }
+
+                    selectedDocument= null // Reset selected document
+                    selectedPath=null
                     showAttachDialog = false
                 })
         }
@@ -929,14 +1015,18 @@ fun CommentSection(vm:TaskViewModel, task: TaskModel, taskComments: List<Comment
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            AsyncImage(
-                                model = vm.getImageFromNick("John Doe")?.let { LocalContext.current.resources.getDrawable(it, null) },
-                                contentDescription = "Profile Image",
-                                modifier = Modifier
-                                    .size(width = 24.dp, height = 24.dp)
-                                    .clip(shape = CircleShape),
-                                contentScale = ContentScale.Crop,
-                            )
+                            ProfileImage(modifier = Modifier
+                                .size(width = 24.dp, height = 24.dp)
+                                .clip(shape = CircleShape), myProfile = allPeople.first { it.id == comment.personId })
+//
+//                            AsyncImage(
+//                                model = vm.getImageFromNick("John Doe")?.let { LocalContext.current.resources.getDrawable(it, null) },
+//                                contentDescription = "Profile Image",
+//                                modifier = Modifier
+//                                    .size(width = 24.dp, height = 24.dp)
+//                                    .clip(shape = CircleShape),
+//                                contentScale = ContentScale.Crop,
+//                            )
                             Text(
                                 text = "" + allPeople.first({it.id==comment.personId}).nickName,
                                 fontWeight = FontWeight.SemiBold
@@ -974,14 +1064,17 @@ fun CommentSection(vm:TaskViewModel, task: TaskModel, taskComments: List<Comment
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            AsyncImage(
-                model = vm.getImageFromNick("John Doe")?.let { LocalContext.current.resources.getDrawable(it, null) },
-                contentDescription = "Profile Image",
-                modifier = Modifier
-                    .size(width = 24.dp, height = 24.dp)
-                    .clip(shape = CircleShape),
-                contentScale = ContentScale.Crop,
-            )
+            ProfileImage(modifier = Modifier
+                .size(width = 24.dp, height = 24.dp)
+                .clip(shape = CircleShape), myProfile = allPeople.first { it.id == myProfile.id })
+//            AsyncImage(
+//                model = vm.getImageFromNick("John Doe")?.let { LocalContext.current.resources.getDrawable(it, null) },
+//                contentDescription = "Profile Image",
+//                modifier = Modifier
+//                    .size(width = 24.dp, height = 24.dp)
+//                    .clip(shape = CircleShape),
+//                contentScale = ContentScale.Crop,
+//            )
             OutlinedTextField(modifier = Modifier.weight(4f),value = comment,  onValueChange = { comment = it }, colors = OutlinedTextFieldDefaults.colors(
                 unfocusedBorderColor = if (vm.commentError) MaterialTheme.colorScheme.error else Color.Blue,
                 unfocusedLabelColor = if (vm.commentError) MaterialTheme.colorScheme.error else Color.Blue
@@ -1022,6 +1115,7 @@ fun TaskEdit(vm:TaskViewModel, task: TaskModel, setDefault: () -> Unit, setEdit:
 
     var showExpirationDialog by remember { mutableStateOf(false) }
     var showAssignDialog by remember { mutableStateOf(false) }
+    val me by vm.myProfile.collectAsState()
 
     if (vm.editing!="-1"){
          vm.setEditTagValue(listToString(task.tag))
@@ -1057,11 +1151,11 @@ fun TaskEdit(vm:TaskViewModel, task: TaskModel, setDefault: () -> Unit, setEdit:
                         for (assign in taskAssignees){
                             val thereIs = taskAssigneesTemporary.firstOrNull( {it == assign.personId})
                             if (thereIs == null){
-                                val p = allPeople.first { it.id == assign.personId }.nickName
                                 vm.addToHistory(
                                     task,
                                     TeamManagementModel.TaskActionType.RemoveMember,
-                                    p
+                                    assign.personId,
+                                    me.id
                                 )
 
                                 vm.removeAssignee(assign.id)
@@ -1070,11 +1164,11 @@ fun TaskEdit(vm:TaskViewModel, task: TaskModel, setDefault: () -> Unit, setEdit:
                         for (id in taskAssigneesTemporary){
                             val thereIs = taskAssignees.firstOrNull( {it.personId == id})
                             if (thereIs == null){
-                                val p = allPeople.first { it.id == id }.nickName
                                 vm.addToHistory(
                                     task,
                                     TeamManagementModel.TaskActionType.AddMember,
-                                    p
+                                    id,
+                                    me.id
                                 )
                                 vm.addNewAssignee(task, id)
                             }
@@ -1243,14 +1337,17 @@ fun TaskEdit(vm:TaskViewModel, task: TaskModel, setDefault: () -> Unit, setEdit:
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ){
-                                                AsyncImage(
-                                                    model = vm.getImageFromNick(person.personId)?.let { LocalContext.current.resources.getDrawable(it, null) },
-                                                    contentDescription = "Profile Image",
-                                                    modifier = Modifier
-                                                        .size(width = 24.dp, height = 24.dp)
-                                                        .clip(shape = CircleShape),
-                                                    contentScale = ContentScale.Crop,
-                                                )
+                                                ProfileImage(modifier = Modifier
+                                                    .size(width = 24.dp, height = 24.dp)
+                                                    .clip(shape = CircleShape), myProfile = allPeople.first { it.id == person.personId })
+//                                                AsyncImage(
+//                                                    model = vm.getImageFromNick(person.personId)?.let { LocalContext.current.resources.getDrawable(it, null) },
+//                                                    contentDescription = "Profile Image",
+//                                                    modifier = Modifier
+//                                                        .size(width = 24.dp, height = 24.dp)
+//                                                        .clip(shape = CircleShape),
+//                                                    contentScale = ContentScale.Crop,
+//                                                )
                                                 Text(text = allPeople.first({it.id==person.personId}).nickName)
                                                 Checkbox(checked = (isPresent), onCheckedChange = { checked ->
                                                         if (checked) {
@@ -1290,9 +1387,9 @@ fun TaskEdit(vm:TaskViewModel, task: TaskModel, setDefault: () -> Unit, setEdit:
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun MyDocumentUploadDialog(
-    selectedDocument: ByteArray?,
-    selectedPath: String?,
-    onDocumentSelected: (ByteArray, String, String) -> Unit,
+    selectedDocument: String?,
+    selectedPath: Uri?,
+    onDocumentSelected: (String, Uri, String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1302,19 +1399,13 @@ fun MyDocumentUploadDialog(
         if (uri != null) {
             var selectedFileType:String = ""
             val contentResolver = context.contentResolver
-            val inputStream = contentResolver.openInputStream(uri)
             contentResolver?.getType(uri)?.let { fileType ->
                 // Hai ottenuto il tipo di file, ad esempio "image/jpeg", "application/pdf", ecc.
                 selectedFileType = fileType
             }
 
-            var documentValue: ByteArray? = null
-            inputStream?.use { input ->
-                // Leggi tutti i byte dallo stream di input
-                documentValue =  input.readBytes()
-            }
             val documentName = uri.lastPathSegment ?: "Documento sconosciuto"
-            documentValue?.let { onDocumentSelected(it, documentName, selectedFileType) }
+            onDocumentSelected(documentName, uri, selectedFileType)
         }
     }
     val filePermissionState = rememberPermissionState(
@@ -1333,10 +1424,10 @@ fun MyDocumentUploadDialog(
         },
         text = {
             Column {
-                if (selectedPath != null) {
+                if (selectedDocument != null) {
                     Row (modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically){
                         Text(
-                            text = "Selected document: $selectedPath",
+                            text = "Selected document: $selectedDocument",
                             textAlign = TextAlign.Center
                         )
                         Icon(imageVector = Icons.Default.UploadFile, contentDescription = "Load", modifier = Modifier.clickable { activityLauncher.launch("*/*") })

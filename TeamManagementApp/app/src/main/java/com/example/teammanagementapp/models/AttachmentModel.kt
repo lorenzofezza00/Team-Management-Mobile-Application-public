@@ -8,6 +8,8 @@ data class AttachmentModel (
     val messageId: String = "",
     val personId: String = "",
     val content: String = "", // this could be the pathString to the actual img
+    val documentName:String="",
+    val fileType: String = "",
     val loadedDate: Timestamp = Timestamp.now(),
 ){
     fun toMap()=
@@ -17,6 +19,8 @@ data class AttachmentModel (
             "messageId" to messageId,
             "personId" to personId,
             "content" to content,
+            "documentName" to documentName,
+            "fileType" to fileType,
             "loadedDate" to loadedDate
         )
 
