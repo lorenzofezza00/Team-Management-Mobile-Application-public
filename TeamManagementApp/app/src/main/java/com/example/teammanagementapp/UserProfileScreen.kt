@@ -690,7 +690,6 @@ fun ColumnLayout(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (vm.ly == Layouts.Default) ProfileImage(
-            vm,
             Modifier.weight(1 / 3f),
             myProfile
         ) else ImageEdit(vm, Modifier.weight(1 / 3f), myProfile)
