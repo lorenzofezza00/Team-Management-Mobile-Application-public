@@ -827,11 +827,11 @@ class TeamManagementModel(val context: Context) {
         messageRef
             .whereEqualTo("chatId", chatId)
             .orderBy("dateTime")
-            .get()
-            .addOnSuccessListener { res ->
-                trySend(
-                    createMessage(res)
-                )
+            .addSnapshotListener{
+                    r,e ->
+                if (r!=null){
+                    trySend(createMessage(r))
+                }
             }
         awaitClose()
     }
