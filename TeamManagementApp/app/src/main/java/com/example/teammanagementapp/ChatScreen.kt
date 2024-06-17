@@ -1257,18 +1257,21 @@ fun SenderInfo(i: Int, vmChat: ChatScreenViewModel, messages: List<MessageModel>
     }
 
      */
-    val profile = vmChat.teamsMembers.get(vmChat.chatWith.name)!!.get(messages[i].senderId)!!.profile
+
+    val profile = vmChat.teamsMembers.get(vmChat.chatWith.name)?.get(messages[i].senderId)?.profile
 
     Box(modifier = Modifier.padding(start = 16.dp, top = 16.dp)) {
         Row {
             IconButton(onClick = { /*TODO*/ }){
                 //DA CORREGGERE CON NOME PERSONA CHE INVIA
-                ImagePic(
-                    profile,
-                    //Profile("x", profile?.name ?: ""/*messages[i].senderId*/,
-                     //   profile?.color ?: Color.Unspecified, null),
-                    modifier = Modifier.size(128.dp)
-                )
+                if (profile != null) {
+                    ImagePic(
+                        profile,
+                        //Profile("x", profile?.name ?: ""/*messages[i].senderId*/,
+                        //   profile?.color ?: Color.Unspecified, null),
+                        modifier = Modifier.size(128.dp)
+                    )
+                }
             }
             /*
             ProfileImage(

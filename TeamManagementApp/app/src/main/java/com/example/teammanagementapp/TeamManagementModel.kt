@@ -769,11 +769,11 @@ class TeamManagementModel(val context: Context) {
 
     fun getChats() = callbackFlow<List<ChatModel>> {
         chatRef
-            .get()
-            .addOnSuccessListener { res ->
-                trySend(
-                    createMessage(res)
-                )
+            .addSnapshotListener{
+                    r,e ->
+                if (r!=null){
+                    trySend(createMessage(r))
+                }
             }
         awaitClose()
     }
