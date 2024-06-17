@@ -877,16 +877,6 @@ fun AttachSection(vm:TaskViewModel, task: TaskModel, taskAttachments: List<Attac
                             ProfileImage(modifier = Modifier
                                 .size(width = 24.dp, height = 24.dp)
                                 .clip(shape = CircleShape), myProfile = allPeople.first { it.id == attachment.personId })
-
-//                            AsyncImage(
-//                                model = vm.getImageFromNick(attachment.personId)
-//                                    .let { LocalContext.current.resources.getDrawable(it, null) },
-//                                contentDescription = "Profile Image",
-//                                modifier = Modifier
-//                                    .size(width = 24.dp, height = 24.dp)
-//                                    .clip(shape = CircleShape),
-//                                contentScale = ContentScale.Crop,
-//                            )
                             Row {
                                 Text(
                                     text = "" + attachment.documentName,
