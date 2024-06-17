@@ -354,9 +354,26 @@ fun TaskCardList(vm: TaskScreenViewModel, listOfTask: List<TaskModel>) {
                                     .padding(end = 16.dp)
                                     .size(48.dp)
                                     .clickable {
-                                        if (task.status != TeamManagementModel.TaskState.Done) vm.setNextStatusValue(
-                                            task
-                                        )
+                                        if (task.status != TeamManagementModel.TaskState.Done) {
+                                            vm.setNextStatusValue(
+                                                task
+                                            )
+                                            vm.addToHistory(
+                                                task,
+                                                TeamManagementModel.TaskActionType.StateChange,
+                                                vm.getNextTaskStatus(task.status).name,
+                                                vm.curr_profile.value.id
+                                            )
+                                        }
+                                        else {
+                                            vm.setStatusValue(task, TeamManagementModel.TaskState.BackLog)
+                                            vm.addToHistory(
+                                                task,
+                                                TeamManagementModel.TaskActionType.StateChange,
+                                                TeamManagementModel.TaskState.BackLog.name,
+                                                vm.curr_profile.value.id
+                                            )
+                                        }
                                     },
                                 tint = if (task.id == vm.lastTaskSelected.value) Color.White else Color.Black
                             )
