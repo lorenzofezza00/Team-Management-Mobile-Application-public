@@ -242,6 +242,7 @@ fun TopBar(
     val action = remember(navController) {
         Actions(navController)
     }
+    val currProfile by vmTaskScreen.curr_profile.collectAsState()
 
     if (navSelectedItem.isNotEmpty()) CenterAlignedTopAppBar(
         title = {
@@ -317,7 +318,7 @@ fun TopBar(
             if (navController.currentBackStackEntry?.destination?.route=="messages"){
                 IconButton(onClick = { /*TODO*/ }){
                     if(vmChatScreen.chatly == ChatLayouts.ChatListLayout){
-                        val image = vmChatScreen.getPersonalImage()
+                        val image = vmChatScreen.getPersonalImage(currProfile)
                         ImagePic(
                             Profile(id = "x", image = image), //Profile(id = "x", vmChatScreen.myName, stringToColor(vmChatScreen.myColor), null),
                             modifier = Modifier.size(64.dp)

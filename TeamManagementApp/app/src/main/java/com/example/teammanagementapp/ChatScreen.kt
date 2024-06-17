@@ -442,17 +442,17 @@ class ChatScreenViewModel(val model: TeamManagementModel): ViewModel() {
         }
     }
 
-    fun completeChats(chats: List<ChatModel>) {
+    fun completeChats(chats: List<ChatModel>, curr_profile: PersonModel) {
         teams.value.forEach {
             println("TEAMMMMMMMMMMMM ${it.name}")
-            if(!existChat(it, chats)){
-                addChat(it)
+            if(!existChat(it, chats, curr_profile)){
+                addChat(it, curr_profile)
             }
         }
         vmInizialized = true
     }
 
-    fun addChat(team: Team){
+    fun addChat(team: Team, curr_profile: PersonModel){
         val members = mutableListOf<String>()
         team.members.forEach {
             members.add(it.profile.id)
@@ -461,9 +461,9 @@ class ChatScreenViewModel(val model: TeamManagementModel): ViewModel() {
         val message = MessageModel(
             message = "",
             id = UUID.randomUUID().toString(),
-            senderId = myId,
+            senderId = curr_profile.id,
             chatId = UUID.randomUUID().toString(),
-            readBy = listOf(myId)
+            readBy = listOf(curr_profile.id)
         )
         sendMessage(message)
 
@@ -486,8 +486,8 @@ class ChatScreenViewModel(val model: TeamManagementModel): ViewModel() {
         }
     }
 
-    fun existChat(team: Team, chats: List<ChatModel>): Boolean {
-        chats.filter { it.members.contains(myId) }.forEach {
+    fun existChat(team: Team, chats: List<ChatModel>, curr_profile: PersonModel): Boolean {
+        chats.filter { it.members.contains(curr_profile.id) }.forEach {
             println("CHATTTTTTTTTTTT ${it.name}")
             if (it.name == team.name)
                 return true
@@ -531,8 +531,8 @@ class ChatScreenViewModel(val model: TeamManagementModel): ViewModel() {
 
     var curr_profile = model.curr_profile
 
-    fun getPersonalImage(): Uri? {
-        teams.value.get(0).members.forEach { if(it.profile.id == myId) return it.profile.image }
+    fun getPersonalImage( curr_profile:PersonModel): Uri? {
+        teams.value.get(0).members.forEach { if(it.profile.id == curr_profile.id) return it.profile.image }
         return null
     }
 
@@ -608,9 +608,9 @@ class ChatScreenViewModel(val model: TeamManagementModel): ViewModel() {
         }
     }
 
-    fun readMessages(message: MessageModel) {
+    fun readMessages(message: MessageModel, curr_profile: PersonModel) {
 
-            val list = message.readBy + myId
+            val list = message.readBy + curr_profile.id
         list.forEach { println("SENDERRRRRRRRRR ${it}") }
                 var m = MessageModel(
                     id = message.id,
@@ -736,6 +736,8 @@ fun LoadChatScreen(
     val dbTeams by vm.getTeams().collectAsState(initial = listOf())
     val dbTeamPerson by vm.getTeamPerson().collectAsState(initial = listOf())
     val dbPerson by vm.getPerson().collectAsState(initial = listOf())
+    val currProfile by vm.curr_profile.collectAsState()
+
 
     LaunchedEffect(dbTeams, dbTeamPerson, dbPerson) {
         val filteredTeamPersons = dbTeamPerson.filter { it.personId == vm.curr_profile.value.id }
@@ -798,9 +800,7 @@ fun ChatScreen(vmChat: ChatScreenViewModel//, teams: List<Team>
      */
 
 
-
     //if(vmChat.teams.value.isNotEmpty()) {
-    println("CREOOOOOOOOOO")
     Column(
         modifier = Modifier
             //.fillMaxSize()
@@ -833,53 +833,6 @@ fun ProfileImage(imageUri: Int, modifier: Modifier = Modifier) {
     )
 }
 
-
-@Composable
-fun ProfileImages(modifier: Modifier = Modifier, color: Color, name: String) {
-    BoxWithConstraints(modifier = modifier
-        .background(
-            color = color,
-            shape = CircleShape
-        ),
-        contentAlignment = Alignment.Center
-    ){
-        val fontSize = (maxWidth.value / 2).sp
-        Text(text = name
-            .takeIf { it.isNotEmpty() }
-            ?.first()?.uppercase() ?: "", color = Color.White,
-            fontSize = fontSize)
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.O)
-@Composable
-fun ChatTopBar(vmChat: ChatScreenViewModel) {
-
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ){
-            Icon(
-                imageVector = Icons.Default.ArrowBackIos,
-                modifier = Modifier
-                    .size(48.dp)
-                    .padding(start = 16.dp)
-                    .clickable { vmChat.setChatListLayout() },
-                contentDescription = "back"
-            )
-            Text(
-                text = vmChat.title,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 20.sp
-            )
-            //ProfileImage(imageUri = vmChat.imageTopBar.value, modifier = Modifier.padding(end = 16.dp))
-        }
-    }
-}
 
 @Composable
 fun searchBar(query: MutableState<String>) {
@@ -940,12 +893,14 @@ fun searchBar(query: MutableState<String>) {
 fun ChatList(vmChat: ChatScreenViewModel) {
     val chats by vmChat.chats.collectAsState(initial = listOf())
     //vmChat.initializeTeamsColors()
+    val currProfile by vmChat.curr_profile.collectAsState()
+
 
     chats.forEach { println("IDDDDDDDDDDDDDD (${it.name})") }
 
     if(chats.size != 0){
         if (!vmChat.vmInizialized) {
-            vmChat.completeChats(chats)
+            vmChat.completeChats(chats, currProfile)
         }
 
         LazyColumn(
@@ -953,7 +908,7 @@ fun ChatList(vmChat: ChatScreenViewModel) {
         ) {
             items(chats.filter {
                 it.name.lowercase().contains(vmChat.searchedChat.value.lowercase())
-                        && it.members.contains(vmChat.myId)
+                        && it.members.contains(currProfile.id)
             }.sortedByDescending { it.lastModification }) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -1028,6 +983,7 @@ fun ChatCard(vmChat: ChatScreenViewModel, chat: ChatModel/*chat: Chat*/) {
 
     val lastMessage by vmChat.getMessageById(chat.lastMessageId).collectAsState(initial = MessageModel())
 
+    val currProfile by vmChat.curr_profile.collectAsState()
     if(lastMessage.chatId != ""){
         Card(
             modifier = Modifier
@@ -1082,7 +1038,7 @@ fun ChatCard(vmChat: ChatScreenViewModel, chat: ChatModel/*chat: Chat*/) {
                             ),
                             color = if (lastMessage.readBy.isEmpty()) Color.White
                             else {
-                                if (!isReadMessage(lastMessage, vmChat)) Color.Blue
+                                if (!isReadMessage(lastMessage, vmChat, currProfile)) Color.Blue
                                 else Color.Unspecified
                             }
                         )
@@ -1106,8 +1062,8 @@ fun ChatCard(vmChat: ChatScreenViewModel, chat: ChatModel/*chat: Chat*/) {
 
                              */
                             fontWeight = if (/*!chat.messages.lastOrNull()?.isRead!!*/
-                                (lastMessage.senderId != vmChat.myId) &&
-                                (!lastMessage.readBy.contains(vmChat.myId))
+                                (lastMessage.senderId != currProfile.id) &&
+                                (!lastMessage.readBy.contains(currProfile.id))
                             ) FontWeight.Bold
                             else FontWeight.Normal,
                             fontSize = 14.sp,
@@ -1124,8 +1080,8 @@ fun ChatCard(vmChat: ChatScreenViewModel, chat: ChatModel/*chat: Chat*/) {
                                 .padding(end = 12.dp),
                             contentDescription = "New Messages",
                             tint = if (/*!chat.messages[chat.messages.size - 1].isRead*/
-                                (lastMessage.senderId != vmChat.myId) &&
-                                (!lastMessage.readBy.contains(vmChat.myId))
+                                (lastMessage.senderId != currProfile.id) &&
+                                (!lastMessage.readBy.contains(currProfile.id))
                                 && lastMessage.readBy.isNotEmpty()
                             ) Color.Blue
                             else Color.White
@@ -1142,6 +1098,7 @@ fun ChatCard(vmChat: ChatScreenViewModel, chat: ChatModel/*chat: Chat*/) {
 fun Messaging(vmChat: ChatScreenViewModel){
 
     val messages by vmChat.messages.collectAsState()
+    val currProfile by vmChat.curr_profile.collectAsState()
 
 
     /*
@@ -1203,13 +1160,13 @@ fun Messaging(vmChat: ChatScreenViewModel){
                     )
                         DayLabel(messages[i])
 
-                    if (checkIfUnRead(i, vmChat, messages)
+                    if (checkIfUnRead(i, vmChat, messages, currProfile)
                         && (messages[i].message != ""/*message is TextMessage && message.text != ""*/)
                     ) {
                         NewMessages(messages.size - i/*vmChat.chatWith.messages.size - i*/)
                         for(j in i until messages.size) {
-                            if(messages[j].senderId != vmChat.myId)
-                                vmChat.readMessages(messages[j])
+                            if(messages[j].senderId !=currProfile.id)
+                                vmChat.readMessages(messages[j], currProfile)
                         }
 
                     }
@@ -1217,7 +1174,7 @@ fun Messaging(vmChat: ChatScreenViewModel){
 
 
                     Box {
-                        if (/*!message.isMine*/messages[i].senderId != vmChat.myId && checkIfNewSender(
+                        if (/*!message.isMine*/messages[i].senderId != currProfile.id && checkIfNewSender(
                                 i,
                                 vmChat,
                                 messages
@@ -1336,6 +1293,7 @@ fun SenderInfo(i: Int, vmChat: ChatScreenViewModel, messages: List<MessageModel>
 @Composable
 fun printMemberList(/*list: List<String>*/ /*MutableSet<String>*/ vmChat: ChatScreenViewModel): String{
     var stringList: String = ""
+    val currProfile by vmChat.curr_profile.collectAsState()
 
     /*
     val teamPeople by vmChat.getTeamPersonChat(vmChat.chatWith.id).collectAsState(initial = listOf())
@@ -1348,7 +1306,7 @@ fun printMemberList(/*list: List<String>*/ /*MutableSet<String>*/ vmChat: ChatSc
     val size = vmChat.teamsMembers.get(vmChat.chatWith.name)!!.size
 
     vmChat.teamsMembers.get(vmChat.chatWith.name)!!.values.forEachIndexed { idx, member ->
-        if(member.profile.id == vmChat.myId)
+        if(member.profile.id == currProfile.id)
             stringList = stringList + "You"
         else
             stringList = stringList + member.profile.name
@@ -1412,25 +1370,27 @@ fun DayLabel(message: MessageModel/*Message*/) {
 @Composable
 fun MessageCard(message: MessageModel/*Message*/, i: Int, vmChat: ChatScreenViewModel, messages: List<MessageModel>) {
 
+    val currProfile by vmChat.curr_profile.collectAsState()
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalAlignment = when {
-            /*message.isMine*/message.senderId == vmChat.myId -> Alignment.End
+            /*message.isMine*/message.senderId == currProfile.id -> Alignment.End
             else -> Alignment.Start
         }
     ) {
 
         Card(
-            modifier = if(checkIfNewSender(i, vmChat, messages) && messages[i].senderId != vmChat.myId/*!vmChat.chatWith.messages[i].isMine*/) Modifier
+            modifier = if(checkIfNewSender(i, vmChat, messages) && messages[i].senderId != currProfile.id/*!vmChat.chatWith.messages[i].isMine*/) Modifier
                 .widthIn(max = 340.dp)
                 .padding(start = 64.dp, top = 44.dp)
             else Modifier
                 .widthIn(max = 340.dp)
                 .padding(start = 64.dp),
-            shape = getMessageShape(i, vmChat, message, messages),
-            colors = if (message.senderId == vmChat.myId/*message.isMine*/) CardDefaults.cardColors(Color.Blue)
+            shape = getMessageShape(i, vmChat, message, messages, currProfile),
+            colors = if (message.senderId == currProfile.id/*message.isMine*/) CardDefaults.cardColors(Color.Blue)
             else CardDefaults.cardColors(Color(0xFFF0F8FF)),
         ) {
             Text(
@@ -1440,7 +1400,7 @@ fun MessageCard(message: MessageModel/*Message*/, i: Int, vmChat: ChatScreenView
                 } else "",
                 */
                 fontSize = 16.sp,
-                color = if (message.senderId == vmChat.myId/*message.isMine*/) Color.White else Color.Black,
+                color = if (message.senderId == currProfile.id/*message.isMine*/) Color.White else Color.Black,
             )
         }
 
@@ -1448,7 +1408,7 @@ fun MessageCard(message: MessageModel/*Message*/, i: Int, vmChat: ChatScreenView
             Text(
                 text = timestampToLocalDateTime(message.dateTime).format(DateTimeFormatter.ofPattern("hh:mm a")),
                 fontSize = 12.sp,
-                modifier = if (message.senderId == vmChat.myId/*message.isMine*/) Modifier.padding(end = 4.dp, top = 4.dp)
+                modifier = if (message.senderId == currProfile.id/*message.isMine*/) Modifier.padding(end = 4.dp, top = 4.dp)
                 else Modifier.padding(start = 64.dp, top = 4.dp)
             )
         }
@@ -1481,9 +1441,10 @@ fun checkIfNewSender(i: Int, vmChat: ChatScreenViewModel, messages: List<Message
     else return false
 }
 
-fun isReadMessage(message: MessageModel, vmChat: ChatScreenViewModel): Boolean {
+fun isReadMessage(message: MessageModel, vmChat: ChatScreenViewModel, curr_profile: PersonModel): Boolean {
+
     if(//(message.senderId != vmChat.myUsername) &&
-        (message.readBy.contains(vmChat.myId))
+        (message.readBy.contains(curr_profile.id))
     ) return true
     else return false
 
@@ -1495,10 +1456,10 @@ fun timestampToLocalDateTime(timestamp: Timestamp): LocalDateTime {
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
-fun checkIfUnRead(i: Int, vmChat: ChatScreenViewModel, messages: List<MessageModel>): Boolean {
-    if((i == 0 && !isReadMessage(messages[i], vmChat)/*!vmChat.chatWith.messages[i].isRead*/) // Se il primo messaggio è non letto
+fun checkIfUnRead(i: Int, vmChat: ChatScreenViewModel, messages: List<MessageModel>, curr_profile: PersonModel): Boolean {
+    if((i == 0 && !isReadMessage(messages[i], vmChat, curr_profile)/*!vmChat.chatWith.messages[i].isRead*/) // Se il primo messaggio è non letto
         || (i != 0
-                && (isReadMessage(messages[i-1], vmChat) && !isReadMessage(messages[i], vmChat))
+                && (isReadMessage(messages[i-1], vmChat, curr_profile) && !isReadMessage(messages[i], vmChat, curr_profile))
                 /*
                     && vmChat.chatWith.messages[i].sender == vmChat.chatWith.username
                     && vmChat.chatWith.messages[i-1].sender == vmChat.myUsername//"You"
@@ -1558,10 +1519,10 @@ fun checkIfLastMessage(i: Int, vmChat: ChatScreenViewModel, messages: List<Messa
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
-fun getMessageShape(i: Int, vmChat: ChatScreenViewModel, message: MessageModel, messages: List<MessageModel>/*message: Message*/): Shape {
+fun getMessageShape(i: Int, vmChat: ChatScreenViewModel, message: MessageModel, messages: List<MessageModel>/*message: Message*/, curr_profile: PersonModel): Shape {
     println("GET SHAPEEEEEE")
     if(checkIfLastMessage(i, vmChat, messages)){
-        if(message.senderId == vmChat.myId/*message.isMine*/)
+        if(message.senderId == curr_profile.id/*message.isMine*/)
             return RoundedCornerShape(bottomEnd = 0.dp, bottomStart = 16.dp, topStart = 16.dp, topEnd = 16.dp)
         else
             return RoundedCornerShape(bottomStart = 0.dp, bottomEnd = 16.dp, topStart = 16.dp, topEnd = 16.dp)
@@ -1574,6 +1535,8 @@ fun getMessageShape(i: Int, vmChat: ChatScreenViewModel, message: MessageModel, 
 @Composable
 fun MessageInput(vmChat: ChatScreenViewModel, listState: LazyListState) {
     val coroutineScope = rememberCoroutineScope()
+
+    val currProfile by vmChat.curr_profile.collectAsState()
 
 
 
@@ -1692,10 +1655,10 @@ fun MessageInput(vmChat: ChatScreenViewModel, listState: LazyListState) {
                                 val tagText = vmChat.inputValue.value.substringAfterLast("@")
                                 vmChat.suggestedUsers.value = if (tagText.isNotEmpty()) {
                                     //vmChat.chatWith.members.keys.filter { it.startsWith(tagText, ignoreCase = true) }
-                                    vmChat.teamsMembers.get(vmChat.chatWith.name)!!.values.filter { it.profile.name.startsWith(tagText, ignoreCase = true) && it.profile.id != vmChat.myId }
+                                    vmChat.teamsMembers.get(vmChat.chatWith.name)!!.values.filter { it.profile.name.startsWith(tagText, ignoreCase = true) && it.profile.id != currProfile.id }
                                 } else {
                                     //vmChat.chatWith.members.keys.toList()
-                                    vmChat.teamsMembers.get(vmChat.chatWith.name)!!.values.filter { it.profile.id != vmChat.myId }//toList()
+                                    vmChat.teamsMembers.get(vmChat.chatWith.name)!!.values.filter { it.profile.id != currProfile.id }//toList()
                                 }
                             } else {
                                 vmChat.suggestedUsers.value = listOf()
@@ -1734,9 +1697,9 @@ fun MessageInput(vmChat: ChatScreenViewModel, listState: LazyListState) {
                         val message = MessageModel(
                             message = vmChat.inputValue.value,
                             id = UUID.randomUUID().toString(),
-                            senderId = vmChat.myId,
+                            senderId = currProfile.id,
                             chatId = vmChat.chatWith.id,
-                            readBy = listOf(vmChat.myId)
+                            readBy = listOf(currProfile.id)
                         )
                         vmChat.sendMessage(message)
 
