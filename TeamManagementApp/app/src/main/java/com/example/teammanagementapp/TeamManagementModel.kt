@@ -10,6 +10,7 @@ import androidx.annotation.RequiresApi
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.example.teammanagementapp.models.AttachmentModel
+import com.example.teammanagementapp.models.ChatModel
 import com.example.teammanagementapp.models.CommentModel
 import com.example.teammanagementapp.models.MessageModel
 import com.example.teammanagementapp.models.NotificationModel
@@ -25,6 +26,7 @@ import com.example.teammanagementapp.models.TeamPersonModel
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.FirebaseStorage
@@ -92,6 +94,9 @@ class TeamManagementModel(val context: Context) {
 
     // teamRef
     private val teamRef = db.collection("Teams")
+
+    // chats
+    private val chatRef = db.collection("Chats")
 
     // utils
 
@@ -589,6 +594,19 @@ class TeamManagementModel(val context: Context) {
         awaitClose()
     }
 
+    fun getPersonByIdChat(personId: String) = callbackFlow<PersonModel> {
+        personRef
+            .document(personId)
+            .get()
+            .addOnSuccessListener { res ->
+                trySend(
+                    createMessage(res)
+                )
+            }
+        awaitClose()
+    }
+
+
     fun addTeam(team: TeamModel) = callbackFlow {
         teamRef
             .document(team.id)
@@ -747,7 +765,98 @@ class TeamManagementModel(val context: Context) {
         awaitClose { listener.remove() }
     }
 
+    // Chat management
+
+    fun getChats() = callbackFlow<List<ChatModel>> {
+        chatRef
+            .get()
+            .addOnSuccessListener { res ->
+                trySend(
+                    createMessage(res)
+                )
+            }
+        awaitClose()
+    }
+
+    fun createChat(chat: ChatModel) = callbackFlow {
+        chatRef
+            .document(chat.id)
+            .set(chat)
+            .addOnSuccessListener {
+                val id = chat.id
+                Log.d(TAG, "taskSnapshot added with ID: $id")
+                trySend(id)
+            }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Error adding message", e)
+                trySend("")
+            }
+        awaitClose()
+    }
+
+    fun updateChat(chat: ChatModel) = callbackFlow {
+        chatRef
+            .document(chat.id)
+            .update(chat.toMap())
+            .addOnSuccessListener {
+                Log.d(TAG, "Chat updated with ID: $it")
+                trySend(it)
+            }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Error updating message", e)
+                trySend("")
+            }
+        awaitClose()
+    }
+
     // Messages management
+    fun getMessages() = callbackFlow<List<MessageModel>> {
+        messageRef
+            .get()
+            .addOnSuccessListener { res ->
+                trySend(
+                    createMessage(res)
+                )
+            }
+        awaitClose()
+    }
+
+
+
+    fun getChatMessages(chatId: String) = callbackFlow<List<MessageModel>> {
+        messageRef
+            .whereEqualTo("chatId", chatId)
+            .orderBy("dateTime")
+            .get()
+            .addOnSuccessListener { res ->
+                trySend(
+                    createMessage(res)
+                )
+            }
+        awaitClose()
+    }
+
+
+
+
+    fun readChatMessage(message: MessageModel) = callbackFlow{
+        messageRef
+            .document(message.id)
+            .update(message.toMap())
+            .addOnSuccessListener {
+                Log.d(TAG, "Message read with ID: $it")
+                trySend(it)
+            }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Error reading message", e)
+                trySend("")
+            }
+        awaitClose()
+
+    }
+
+
+
     fun getMessageById(messageId: String) = callbackFlow<MessageModel> {
         messageRef
             .document(messageId)

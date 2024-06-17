@@ -242,6 +242,7 @@ fun TopBar(
     val action = remember(navController) {
         Actions(navController)
     }
+    val currProfile by vmTaskScreen.curr_profile.collectAsState()
 
     if (navSelectedItem.isNotEmpty()) CenterAlignedTopAppBar(
         title = {
@@ -269,14 +270,7 @@ fun TopBar(
                     if(vmChatScreen.chatly == ChatLayouts.ChatListLayout) Text(
                         text = "Messages"
                     ) else Text(
-                        text = vmChatScreen.chatWith.username
-                    )
-                }
-                else if (navSelectedItem[navSelectedItem.size-1].destination.route =="messages") {
-                    if(vmChatScreen.chatly == ChatLayouts.ChatListLayout) Text(
-                        text = "Messages"
-                    ) else Text(
-                        text = vmChatScreen.chatWith.username
+                        text = vmChatScreen.chatWith.name//vmChatScreen.chatWith.username
                     )
                 }
                 else if (navSelectedItem[navSelectedItem.size-1].destination.route =="profile")Text(
@@ -324,14 +318,15 @@ fun TopBar(
             if (navController.currentBackStackEntry?.destination?.route=="messages"){
                 IconButton(onClick = { /*TODO*/ }){
                     if(vmChatScreen.chatly == ChatLayouts.ChatListLayout){
+                        val image = vmChatScreen.getPersonalImage(currProfile)
                         ImagePic(
-                            Profile("x", vmChatScreen.myUsername, Color(0xFF4285F4), null),
+                            Profile(id = "x", image = image), //Profile(id = "x", vmChatScreen.myName, stringToColor(vmChatScreen.myColor), null),
                             modifier = Modifier.size(64.dp)
                         )
                     }
                     else if(vmChatScreen.chatly == ChatLayouts.MessagingLayout){
                         var color: Color = Color.Transparent
-                        when(vmChatScreen.chatWith.username){
+                        when(vmChatScreen.chatWith.name/*vmChatScreen.chatWith.username*/){
                             "Gianmarco" -> color = Color(0xFFDB4437)
                             "Marco" -> color = Color(0xFF34A853)
                             "Team 2" -> color = Color(0xFF4285F4)
@@ -345,8 +340,9 @@ fun TopBar(
                             color = Color.Green
 
                          */
+                        val team = vmChatScreen.getTeam(vmChatScreen.chatWith.name)
                         ImagePic(
-                            Profile("x", vmChatScreen.chatWith.username, color, null),
+                            team,//Profile("x", vmChatScreen.chatWith.name/*vmChatScreen.chatWith.username*/, color, null),
                             modifier = Modifier.size(64.dp)
                         )
                     }
