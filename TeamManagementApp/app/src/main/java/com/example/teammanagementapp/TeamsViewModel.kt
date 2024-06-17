@@ -176,6 +176,21 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
         }
 
     }
+    fun deleteTeamPerson(id: String) {
+
+        viewModelScope.launch {
+            model.deleteTeamPerson(id).collect { result ->
+                if (result.isNotNull()) {
+                    Log.d(ContentValues.TAG, "Team partecipant demoved successfully")
+                } else {
+                    Log.w(ContentValues.TAG, "Error removing team")
+                }
+            }
+        }
+
+    }
+
+
 
     fun setCurrPriofileByMail(profiles: List<PersonModel>, mail: String) = model.setCurrPriofileByMail(profiles, mail)
 }

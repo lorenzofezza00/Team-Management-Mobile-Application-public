@@ -4,12 +4,14 @@ import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.util.Log
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.camera.core.CameraSelector
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -50,7 +52,6 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Divider
-import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -97,7 +98,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
-import coil.compose.AsyncImage
 import com.example.teammanagementapp.login.GoogleSignInManager
 import com.example.teammanagementapp.login.LoginScreen
 import com.example.teammanagementapp.models.PersonModel
@@ -528,6 +528,7 @@ fun BackProfileHandler(onBackPressed: () -> Unit) {
 }
 
 //@Preview
+@RequiresApi(Build.VERSION_CODES.Q)
 @Composable
 fun UserProfileScreen(
     vm: ProfileViewModel = viewModel(factory = Factory(LocalContext.current)),
@@ -978,49 +979,49 @@ fun ProfileDisplay(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 myTeams.forEachIndexed { index, team ->
-                    val color: Long
-                    color = if (index % 2 == 0)
-                        0xFFBDBDBD
-                    else
-                        0xFFFAFAFA
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(color)),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        allTeams.firstOrNull({ it.id == team.teamId })?.let {
+                    allTeams.firstOrNull({ it.id == team.teamId })?.let {
+                        val color: Long
+                        color = if (index % 2 == 0)
+                            0xFFBDBDBD
+                        else
+                            0xFFFAFAFA
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(color)),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
                                 text = it.name,
                                 modifier = Modifier.weight(1 / 6f),
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Start
                             )
-                        }
-                        Text(
-                            text = team.role,
-                            modifier = Modifier.weight(2 / 6f),
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            text = "${myTasks.count { it2 -> taskDetails.firstOrNull({ it.id == it2.taskId })?.teamId == team.teamId }}",
-                            modifier = Modifier.weight(1 / 6f),
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center
-                        )
-                        Box(
-                            modifier = Modifier.weight(2 / 6f),
-                            contentAlignment = Alignment.CenterEnd
-                        ) {
-                            RatingBar(
-                                modifier = Modifier.height(19.dp),
-                                rating = 4.5f,
-                                starsColor = Color.Black
+                            Text(
+                                text = team.role,
+                                modifier = Modifier.weight(2 / 6f),
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center
                             )
+                            Text(
+                                text = "${myTasks.count { it2 -> taskDetails.firstOrNull({ it.id == it2.taskId })?.teamId == team.teamId }}",
+                                modifier = Modifier.weight(1 / 6f),
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center
+                            )
+                            Box(
+                                modifier = Modifier.weight(2 / 6f),
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                RatingBar(
+                                    modifier = Modifier.height(19.dp),
+                                    rating = 4.5f,
+                                    starsColor = Color.Black
+                                )
+                            }
                         }
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
                 }
             } else {
                 Text(
