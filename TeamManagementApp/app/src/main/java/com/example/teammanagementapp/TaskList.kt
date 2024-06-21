@@ -121,6 +121,7 @@ class TaskScreenViewModel(val model:TeamManagementModel): ViewModel() {
     val unfilteredTasks: Flow<List< TaskModel>> = model.getTasks()
     val teams: Flow<List< TeamModel>> = model.getTeams()
     val tasksAssignees = model.getTaskPerson()
+    val teamPerson = model.getTeamPerson()
 
 
     val tasksState: Flow<List< TaskStateModel>> = model.getTaskState()
@@ -495,7 +496,10 @@ fun TaskWrapper(vm: TaskScreenViewModel,
     var key by remember {
         mutableStateOf(0)
     }
-
+    val taskPeople by vm.tasksAssignees.collectAsState(initial = listOf())
+    val allTeamPeople by vm.teamPerson.collectAsState(initial = listOf())
+    val teamPeople = if (allTeamPeople.isNotEmpty())allTeamPeople.filter { it.teamId==tasksFiltered.teamId }else listOf()
+    val me by vm.curr_profile.collectAsState()
     val defaultActionSize = 64.dp
     val actionSizePx = with(density) { defaultActionSize.toPx() }
     val endActionSizePx = with(density) { (defaultActionSize * 2).toPx() }
@@ -531,6 +535,7 @@ fun TaskWrapper(vm: TaskScreenViewModel,
     }
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (teamPeople.find {it.personId==me.id}?.role =="Project Manager" || taskPeople.filter { it.taskId==tasksFiltered.id }.map { it.personId }.contains(me.id))
         DraggableItem(state = state,
             startAction = {
                 Box(
@@ -664,6 +669,8 @@ fun TaskWrapper(vm: TaskScreenViewModel,
                 }
             },
             content = { TaskPreview(tasksFiltered) })
+        else
+            TaskPreview(task = tasksFiltered)
         Spacer(modifier = Modifier.height(4.dp))
     }
 }

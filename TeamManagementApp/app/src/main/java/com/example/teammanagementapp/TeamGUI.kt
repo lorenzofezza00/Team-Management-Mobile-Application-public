@@ -491,13 +491,19 @@ fun QRDialog(invLink: String, closeDialog: () -> Unit){
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Team, visible: Boolean, vmE: EditTeamViewModel) {
+    val teamPerson by vm.getTeamPerson().collectAsState(initial = listOf())
+    val teamPeople = if (teamPerson.isNotEmpty())teamPerson.filter { it.teamId==team.id }else listOf()
+    val me by vm.curr_profile.collectAsState()
     val context = LocalContext.current
     val delayDuration = 100L
-    val settingsIcons = listOf(Icons.Default.Share, Icons.Default.Delete, Icons.Default.Edit)
+    val settingsIcons = if (teamPeople.find {it.personId==me.id}?.role =="Project Manager")
+        listOf(Icons.Default.Share, Icons.Default.Delete, Icons.Default.Edit)
+    else
+        listOf(Icons.Default.Share)
     var deleteDialog by remember { mutableStateOf(false) }
     var color by remember { mutableStateOf(Color.Black) }
     val animatedColor by animateColorAsState(targetValue = color)
-    val teamPerson by vm.getTeamPerson().collectAsState(initial = listOf())
+
 
     val scope = rememberCoroutineScope()
 
@@ -603,54 +609,6 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
                         )
                     }
                 }
-                /*
-                if (icon == Icons.Default.Share || icon == Icons.Default.Delete) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = icon.name,
-                        modifier = Modifier.clickable {
-                            when (icon) {
-                                Icons.Default.Share -> copyInviteLink(
-                                    context,
-                                    team.invitation_link
-                                )
-
-                                Icons.Default.Delete -> {
-                                    if (team.state != TeamState.Edit ){ deleteDialog = !deleteDialog }
-                                }
-                            }
-                        },
-                        tint = if (team.state == TeamState.Edit &&
-                            icon == Icons.Default.Edit
-                        )
-                            Color.Blue
-                        else Color.Black
-                    )
-                }
-                else {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = icon.name,
-                        modifier = Modifier.clickable {
-                            if (team.state == TeamState.Edit) {
-                                //vmE.updateTeam(team.id)
-                                vmE.updateTeam(team.id)
-                            } else {
-                                if(team.state == TeamState.Expanded && vm.teams.value.any { it.state == TeamState.Edit } == true){
-                                    snackBar()
-                                }
-                                else{
-                                    vm.setTeamState(team.id, TeamState.Edit)
-                                }
-                            }
-                        },
-                        tint = if (team.state == TeamState.Edit &&
-                            icon == Icons.Default.Edit
-                        )
-                            Color.Blue
-                        else Color.Black
-                    )
-                }*/
             }
         }
     }

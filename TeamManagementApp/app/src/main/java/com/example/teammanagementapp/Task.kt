@@ -67,7 +67,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,7 +74,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
 import com.example.teammanagementapp.models.AttachmentModel
 import com.example.teammanagementapp.models.CommentModel
 import com.example.teammanagementapp.models.PersonModel
@@ -517,6 +515,7 @@ fun TaskPreview( task:TaskModel,vm:TaskViewModel = viewModel(factory = Factory(L
 fun TaskDetails(vm:TaskViewModel, task: TaskModel, setDefault:()->Unit, setEdit:()->Unit, teamPeople: List<TeamPersonModel>, taskAssignees: List<TaskPersonModel>, taskAttachments: List<AttachmentModel>, taskComments: List<CommentModel>, taskActions:List<TaskActionModel>, allPeople:List<PersonModel>){
     var showDialog by remember { mutableStateOf(false) }
     var showHistoryDialog by remember { mutableStateOf(false) }
+    val me by vm.myProfile.collectAsState()
     val scrollState = rememberScrollState()
     var attachSectionOpen by remember {
         mutableStateOf(false)
@@ -546,6 +545,7 @@ fun TaskDetails(vm:TaskViewModel, task: TaskModel, setDefault:()->Unit, setEdit:
                 ){
                     Text(text = task.title, fontWeight = FontWeight.SemiBold)
 
+                    if (teamPeople.find {it.personId==me.id}?.role =="Project Manager" || taskAssignees.filter { it.taskId==task.id }.map { it.personId }.contains(me.id))
                     Row {
                         Icon(imageVector = Icons.Default.Repeat, tint = if (task.recurrent) Color.Blue else Color.LightGray, contentDescription = "Edit Task", modifier = Modifier.clickable { vm.toggleRecurrentValue(task) })
                         Spacer(modifier = Modifier.width(8.dp))
@@ -708,24 +708,6 @@ fun TaskDetails(vm:TaskViewModel, task: TaskModel, setDefault:()->Unit, setEdit:
                                                                     )
                                                                     .clip(shape = CircleShape), myProfile = allPeople.first { it.id == action.data })
 
-//                                                                AsyncImage(
-//                                                                    model = vm.getImageFromNick(
-//                                                                        action.data
-//                                                                    )?.let {
-//                                                                        LocalContext.current.resources.getDrawable(
-//                                                                            it,
-//                                                                            null
-//                                                                        )
-//                                                                    },
-//                                                                    contentDescription = "Profile Image",
-//                                                                    modifier = Modifier
-//                                                                        .size(
-//                                                                            width = 24.dp,
-//                                                                            height = 24.dp
-//                                                                        )
-//                                                                        .clip(shape = CircleShape),
-//                                                                    contentScale = ContentScale.Crop,
-//                                                                )
                                                                 Spacer(modifier = Modifier.width(8.dp))
                                                                 Text(
                                                                     text = "" + allPeople.first { it.id == action.data }.nickName,
@@ -805,14 +787,6 @@ fun TaskDetails(vm:TaskViewModel, task: TaskModel, setDefault:()->Unit, setEdit:
                                     .size(width = 24.dp, height = 24.dp)
                                     .clip(shape = CircleShape), myProfile = allPeople.first { it.id == person.personId })
 
-//                                AsyncImage(
-//                                    model = vm.getImageFromNick(person.personId)?.let { LocalContext.current.resources.getDrawable(it, null) },
-//                                    contentDescription = "Profile Image",
-//                                    modifier = Modifier
-//                                        .size(width = 24.dp, height = 24.dp)
-//                                        .clip(shape = CircleShape),
-//                                    contentScale = ContentScale.Crop,
-//                                )
                             }
                         }
                     }
@@ -1008,15 +982,6 @@ fun CommentSection(vm:TaskViewModel, task: TaskModel, taskComments: List<Comment
                             ProfileImage(modifier = Modifier
                                 .size(width = 24.dp, height = 24.dp)
                                 .clip(shape = CircleShape), myProfile = allPeople.first { it.id == comment.personId })
-//
-//                            AsyncImage(
-//                                model = vm.getImageFromNick("John Doe")?.let { LocalContext.current.resources.getDrawable(it, null) },
-//                                contentDescription = "Profile Image",
-//                                modifier = Modifier
-//                                    .size(width = 24.dp, height = 24.dp)
-//                                    .clip(shape = CircleShape),
-//                                contentScale = ContentScale.Crop,
-//                            )
                             Text(
                                 text = "" + allPeople.first({it.id==comment.personId}).nickName,
                                 fontWeight = FontWeight.SemiBold
@@ -1057,14 +1022,6 @@ fun CommentSection(vm:TaskViewModel, task: TaskModel, taskComments: List<Comment
             ProfileImage(modifier = Modifier
                 .size(width = 24.dp, height = 24.dp)
                 .clip(shape = CircleShape), myProfile = allPeople.first { it.id == myProfile.id })
-//            AsyncImage(
-//                model = vm.getImageFromNick("John Doe")?.let { LocalContext.current.resources.getDrawable(it, null) },
-//                contentDescription = "Profile Image",
-//                modifier = Modifier
-//                    .size(width = 24.dp, height = 24.dp)
-//                    .clip(shape = CircleShape),
-//                contentScale = ContentScale.Crop,
-//            )
             OutlinedTextField(modifier = Modifier.weight(4f),value = comment,  onValueChange = { comment = it }, colors = OutlinedTextFieldDefaults.colors(
                 unfocusedBorderColor = if (vm.commentError) MaterialTheme.colorScheme.error else Color.Blue,
                 unfocusedLabelColor = if (vm.commentError) MaterialTheme.colorScheme.error else Color.Blue
@@ -1163,32 +1120,6 @@ fun TaskEdit(vm:TaskViewModel, task: TaskModel, setDefault: () -> Unit, setEdit:
                                 vm.addNewAssignee(task, id)
                             }
                         }
-//                        for (assign in taskAssigneesTemporary){
-//                            var a = ""
-//                            taskAssignees.forEach {
-//                                if (it.personId == assign) {
-//                                    a=it.personId
-//                                }
-//                            }
-//                            if (a==""){
-//                                vm.removeAssignee(taskAssignees.first({ it.personId == assign }).id)
-//                                vm.addToHistory(
-//                                    task,
-//                                    TeamManagementModel.TaskActionType.RemoveMember,
-//                                    allPeople.first({ it.id == assign }).nickName
-//                                )
-//                            }else{
-//                                val already = taskAssignees.firstOrNull({it.personId==assign})
-//                                if (already==null){
-//                                    vm.addNewAssignee(task, a)
-//                                    vm.addToHistory(
-//                                        task,
-//                                        TeamManagementModel.TaskActionType.AddMember,
-//                                        allPeople.first({it.id==assign}).nickName
-//                                    )
-//                                }
-//                            }
-//                        }
                         vm.resetEditField()
                         setDefault()
                     }
@@ -1330,15 +1261,10 @@ fun TaskEdit(vm:TaskViewModel, task: TaskModel, setDefault: () -> Unit, setEdit:
                                                 ProfileImage(modifier = Modifier
                                                     .size(width = 24.dp, height = 24.dp)
                                                     .clip(shape = CircleShape), myProfile = allPeople.first { it.id == person.personId })
-//                                                AsyncImage(
-//                                                    model = vm.getImageFromNick(person.personId)?.let { LocalContext.current.resources.getDrawable(it, null) },
-//                                                    contentDescription = "Profile Image",
-//                                                    modifier = Modifier
-//                                                        .size(width = 24.dp, height = 24.dp)
-//                                                        .clip(shape = CircleShape),
-//                                                    contentScale = ContentScale.Crop,
-//                                                )
-                                                Text(text = allPeople.first({it.id==person.personId}).nickName)
+                                                Column {
+                                                    Text(text = allPeople.first({it.id==person.personId}).nickName)
+                                                    Text(text = person.role)
+                                                }
                                                 Checkbox(checked = (isPresent), onCheckedChange = { checked ->
                                                         if (checked) {
                                                             taskAssigneesTemporary.add(person.personId)
