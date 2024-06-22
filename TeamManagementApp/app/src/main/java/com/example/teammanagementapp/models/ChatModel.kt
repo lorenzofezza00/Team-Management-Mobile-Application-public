@@ -8,6 +8,7 @@ data class ChatModel(
     val lastModification: Timestamp = Timestamp.now(),
     val lastMessageId: String = "",
     val members: List<String> = listOf(),
+    val teamId:String = "",
     val name: String = "",
     val profileImage: String = "",
 ) {
@@ -18,6 +19,7 @@ data class ChatModel(
             "lastModification" to lastModification,
             "lastMessageId" to lastMessageId,
             "members" to members,
+            "teamId" to teamId,
             "name" to name,
             "profileImage" to profileImage,
         )

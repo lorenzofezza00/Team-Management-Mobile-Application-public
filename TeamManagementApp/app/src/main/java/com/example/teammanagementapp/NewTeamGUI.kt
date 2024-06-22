@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.JoinFull
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +36,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,6 +63,7 @@ fun copyInviteLink(context: Context, inviteLink: String) {
 @Composable
 fun NewTeam(vm: NewTeamViewModel = viewModel(factory = Factory(LocalContext.current))){
     val configuration = LocalConfiguration.current
+    val me by vm.curr_profile.collectAsState()
     Dialog(
         onDismissRequest = { vm.setNewTeamDialog(false) },
         properties = DialogProperties(
@@ -99,7 +101,7 @@ fun NewTeam(vm: NewTeamViewModel = viewModel(factory = Factory(LocalContext.curr
                 TextButton(onClick = {
                     if (vm.validate()) {
                         //vm.addNewTeam()
-                        vm.addTeam()
+                        vm.addTeam(me)
                         vm.setNewTeamDialog(false)
                     }
                 }) {
@@ -307,7 +309,9 @@ fun JoinTeam(
             Column(verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top=16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {

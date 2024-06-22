@@ -503,6 +503,7 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
     var deleteDialog by remember { mutableStateOf(false) }
     var color by remember { mutableStateOf(Color.Black) }
     val animatedColor by animateColorAsState(targetValue = color)
+    val chats by vm.chats.collectAsState(initial = listOf())
 
 
     val scope = rememberCoroutineScope()
@@ -510,6 +511,7 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
     DeleteConfirmationDialog(deleteDialog,
         onConfirmDelete =  {
             vm.deleteTeam(team.id)
+            chats.find { it.teamId==team.id }?.let { vm.deleteChat(it.id) }
             for (currentTeamPerson in teamPerson) {
                 if (currentTeamPerson.teamId==team.id) {
                     vm.deleteTeamPerson(currentTeamPerson.id)

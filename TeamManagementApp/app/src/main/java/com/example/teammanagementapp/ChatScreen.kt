@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,7 +60,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
 import co.yml.charts.common.extensions.isNotNull
 import com.example.teammanagementapp.models.ChatModel
 import com.example.teammanagementapp.models.MessageModel
@@ -428,6 +425,7 @@ class ChatScreenViewModel(val model: TeamManagementModel): ViewModel() {
             lastModification = message.dateTime,
             lastMessageId = message.id,
             members = chatWith.members,
+            teamId = chatWith.teamId,
             name = chatWith.name,
             profileImage = chatWith.profileImage
         )
@@ -471,6 +469,7 @@ class ChatScreenViewModel(val model: TeamManagementModel): ViewModel() {
             id = message.chatId,
             members = members.toList(),
             name = team.name,
+            teamId = team.id,
             lastMessageId = message.id,
             lastModification = message.dateTime
         )
@@ -727,62 +726,6 @@ fun ChatBackIcon(vmChat: ChatScreenViewModel) {
 
 class ChatTeams(val name: String, val image: Int/*val image: String*/, val members: MutableMap<String, Int/*String*/>)
 
-@Composable
-fun LoadChatScreen(
-    vmChat: ChatScreenViewModel,
-    vm: TeamsViewModel = viewModel(factory = Factory(LocalContext.current))
-) {
-
-    val dbTeams by vm.getTeams().collectAsState(initial = listOf())
-    val dbTeamPerson by vm.getTeamPerson().collectAsState(initial = listOf())
-    val dbPerson by vm.getPerson().collectAsState(initial = listOf())
-    val currProfile by vm.curr_profile.collectAsState()
-
-
-    LaunchedEffect(dbTeams, dbTeamPerson, dbPerson) {
-        val filteredTeamPersons = dbTeamPerson.filter { it.personId == vm.curr_profile.value.id }
-        Log.d("person", filteredTeamPersons.toString())
-        val teamIds = filteredTeamPersons.map { it.teamId }
-        val teamsWithSpecificTeamPerson = dbTeams.filter { teamIds.contains(it.id) }
-        val teamsWithMembersAndRoles = teamsWithSpecificTeamPerson.map { team ->
-            val teamMembers = dbTeamPerson.filter { it.teamId == team.id }
-            val membersWithRoles = teamMembers.mapNotNull { teamPerson ->
-                dbPerson.find { it.id == teamPerson.personId }?.let { person ->
-                    Pair(teamPerson, person)
-                }
-            }
-            team to membersWithRoles
-        }
-        Log.d("team", teamsWithMembersAndRoles.toString())
-        val tts = teamsWithMembersAndRoles.map {
-            Team(id = it.first.id,
-                name = it.first.name,
-                description = it.first.description,
-                category = it.first.category,
-                color = stringToColor(it.first.color),
-                image = null,
-                invitation_link = it.first.invitation_link,
-                creation_date = it.first.creation_date,
-                state = TeamState.Default,
-                members = it.second.map {
-                    Member(
-                        it.first.id,
-                        Profile(
-                            it.second.id,
-                            it.second.nickName,
-                            stringToColor(it.second.color),
-                            null
-                        ),
-                        //Role.valueOf(it.first.role)
-                        Role.fromDisplayName(it.first.role)
-                    )
-                }.toSet().toList()
-            )
-        }.toList()
-
-        vm.setTeams(tts)
-    }
-}
 
 
 @RequiresApi(Build.VERSION_CODES.O)

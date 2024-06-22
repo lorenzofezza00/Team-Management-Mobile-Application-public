@@ -5,10 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.util.Log
-import android.widget.ImageView
 import androidx.annotation.RequiresApi
-import com.bumptech.glide.Glide
-import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.example.teammanagementapp.models.AttachmentModel
 import com.example.teammanagementapp.models.ChatModel
 import com.example.teammanagementapp.models.CommentModel
@@ -26,11 +23,9 @@ import com.example.teammanagementapp.models.TeamPersonModel
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.FirebaseStorage
-import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.storage.storage
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -607,18 +602,18 @@ class TeamManagementModel(val context: Context) {
     }
 
 
-    fun addTeam(team: TeamModel) = callbackFlow {
+    fun addTeam(team: TeamModel) = callbackFlow<TeamModel?> {
         teamRef
             .document(team.id)
             .set(team)
             .addOnSuccessListener {
                 val id = team.id
                 Log.d(TAG, "teamSnapshot added with ID: $id")
-                trySend(id)
+                trySend(team)
             }
             .addOnFailureListener { e ->
                 Log.w(TAG, "Error adding message", e)
-                trySend("")
+                trySend(null)
             }
         awaitClose()
     }
@@ -644,6 +639,21 @@ class TeamManagementModel(val context: Context) {
             .delete()
             .addOnSuccessListener {
                 Log.d(TAG, "team deleted with ID: $it")
+                trySend(it)
+            }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Error deleting message", e)
+                trySend("")
+            }
+        awaitClose()
+    }
+
+    fun deleteChat(chatId: String) = callbackFlow {
+        chatRef
+            .document(chatId)
+            .delete()
+            .addOnSuccessListener {
+                Log.d(TAG, "chat deleted with ID: $it")
                 trySend(it)
             }
             .addOnFailureListener { e ->

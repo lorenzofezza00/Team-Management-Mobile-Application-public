@@ -11,10 +11,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.yml.charts.common.extensions.isNotNull
+import com.example.teammanagementapp.models.ChatModel
+import com.example.teammanagementapp.models.MessageModel
+import com.example.teammanagementapp.models.PersonModel
 import com.example.teammanagementapp.models.TeamModel
 import com.example.teammanagementapp.models.TeamPersonModel
 import com.google.firebase.Timestamp
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.random.Random
@@ -31,6 +36,8 @@ abstract class BaseTeamViewModel(val model: TeamManagementModel) : ViewModel() {
 
     val nameError = mutableStateOf("")
     val descriptionError = mutableStateOf("")
+    val curr_profile: StateFlow<PersonModel> = model.curr_profile
+
 
     @RequiresApi(Build.VERSION_CODES.O)
     var name: MutableState<String> = mutableStateOf("")
@@ -205,7 +212,7 @@ class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
         model.setNewTeamDialog(value)
     }
 
-    fun addTeam()  {
+    fun addTeam(curr_profile: PersonModel)  {
         val teamModel = TeamModel(
             teamId.value,
             name.value,
@@ -222,8 +229,9 @@ class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
 
         viewModelScope.launch {
             model.addTeam(teamModel).collect { result ->
-                if (result.isNotEmpty()) {
+                if (result.isNotNull()) {
                     Log.d(ContentValues.TAG, "Team added successfully")
+                    addChat(result!!, curr_profile, teamPersonList)
                 } else {
                     Log.w(ContentValues.TAG, "Error creating team")
                 }
@@ -243,4 +251,57 @@ class NewTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
         }
         resetFields()
     }
+
+
+    fun createChat(chat: ChatModel) = model.createChat(chat)
+
+
+    fun addMessage(message: MessageModel) = model.addMessage(message)
+
+    fun sendMessage(message: MessageModel) {
+        viewModelScope.launch {
+            addMessage(message).collect { result ->
+                if (result.isNotEmpty()) {
+                    Log.d(ContentValues.TAG, "assignes added successfully")
+                } else {
+                    Log.w(ContentValues.TAG, "Error updating task")
+                }
+            }
+        }
+    }
+
+    fun addChat(team: TeamModel, curr_profile: PersonModel, teamPersonList:List<TeamPersonModel>){
+        val members = mutableListOf<String>()
+        teamPersonList.forEach {
+            members.add(it.personId)
+        }
+        val message = MessageModel(
+            message = "",
+            id = UUID.randomUUID().toString(),
+            senderId = curr_profile.id,
+            chatId = UUID.randomUUID().toString(),
+            readBy = listOf(curr_profile.id)
+        )
+        sendMessage(message)
+
+        val chat = ChatModel(
+            id = message.chatId,
+            members = members.toList(),
+            name = team.name,
+            teamId = team.id,
+            lastMessageId = message.id,
+            lastModification = message.dateTime
+        )
+
+        viewModelScope.launch {
+            createChat(chat).collect{ result ->
+                if(result.isNotNull()){
+                    Log.d(ContentValues.TAG, "Chat created successfully")
+                } else {
+                    Log.w(ContentValues.TAG, "Error creating chat")
+                }
+            }
+        }
+    }
+
 }
