@@ -449,9 +449,11 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
             || this.telephoneError.isNotBlank()
             || this.descriptionError.isNotBlank()
         )
-            this.ly = Layouts.Edit
-        else
+            edit()
+        else{
             updatePerson(person)
+            default()
+        }
     }
 
     fun updatePerson(person: PersonModel) {
@@ -472,7 +474,6 @@ class ProfileViewModel(val model: TeamManagementModel) : ViewModel() {
             model.updatePerson(personUpdated).collect { result ->
                 if (result.isNotEmpty()) {
                     Log.d(ContentValues.TAG, "Person updated successfully")
-                    ly = Layouts.Default
                 } else {
                     Log.w(ContentValues.TAG, "Error updating task")
                 }
