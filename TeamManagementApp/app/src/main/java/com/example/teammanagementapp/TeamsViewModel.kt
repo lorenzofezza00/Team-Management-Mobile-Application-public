@@ -13,9 +13,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.yml.charts.common.extensions.isNotNull
+import com.example.teammanagementapp.models.ChatModel
 import com.example.teammanagementapp.models.PersonModel
 import com.example.teammanagementapp.models.TeamPersonModel
 import com.google.firebase.Timestamp
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -104,6 +106,7 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
         Role.ProjectManager
     )*/
 
+    val chats : Flow<List<ChatModel>> = model.getChats()
     val curr_profile: StateFlow<PersonModel> = model.curr_profile
 
     val teams = model.teams
@@ -177,4 +180,33 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
 
     }
 
+    fun deleteChat(id: String) {
+
+        viewModelScope.launch {
+            model.deleteChat(id).collect { result ->
+                if (result.isNotNull()) {
+                    Log.d(ContentValues.TAG, "Chat demoved successfully")
+                } else {
+                    Log.w(ContentValues.TAG, "Error removing team")
+                }
+            }
+        }
+
+    }
+    fun deleteTeamPerson(id: String) {
+
+        viewModelScope.launch {
+            model.deleteTeamPerson(id).collect { result ->
+                if (result.isNotNull()) {
+                    Log.d(ContentValues.TAG, "Team partecipant demoved successfully")
+                } else {
+                    Log.w(ContentValues.TAG, "Error removing team")
+                }
+            }
+        }
+
+    }
+
+
+    fun setCurrPriofileByMail(profiles: List<PersonModel>, mail: String) = model.setCurrPriofileByMail(profiles, mail)
 }

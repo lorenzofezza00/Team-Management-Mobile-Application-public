@@ -1,7 +1,6 @@
 package com.example.teammanagementapp
 
 import android.annotation.SuppressLint
-import android.content.ContentValues
 import android.content.res.Configuration
 import android.os.Build
 import android.util.Log
@@ -37,7 +36,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Label
@@ -53,7 +51,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -71,16 +68,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.viewModelScope
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import co.yml.charts.common.extensions.isNotNull
@@ -89,7 +82,6 @@ import com.lightspark.composeqr.QrCodeView
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
-import kotlin.random.Random
 
 
 @RequiresApi(Build.VERSION_CODES.Q)
@@ -472,8 +464,11 @@ fun QRDialog(invLink: String, closeDialog: () -> Unit){
             modifier = Modifier
                 .size(
                     (configuration.screenWidthDp *
-                            if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) { 0.9 }
-                            else { 0.45 }).dp
+                            if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
+                                0.9
+                            } else {
+                                0.45
+                            }).dp
                 )
                 .padding(16.dp),
             shape = MaterialTheme.shapes.medium
@@ -496,19 +491,32 @@ fun QRDialog(invLink: String, closeDialog: () -> Unit){
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Team, visible: Boolean, vmE: EditTeamViewModel) {
+    val teamPerson by vm.getTeamPerson().collectAsState(initial = listOf())
+    val teamPeople = if (teamPerson.isNotEmpty())teamPerson.filter { it.teamId==team.id }else listOf()
+    val me by vm.curr_profile.collectAsState()
     val context = LocalContext.current
     val delayDuration = 100L
-    val settingsIcons = listOf(Icons.Default.Share, Icons.Default.Delete, Icons.Default.Edit)
+    val settingsIcons = if (teamPeople.find {it.personId==me.id}?.role =="Project Manager")
+        listOf(Icons.Default.Share, Icons.Default.Delete, Icons.Default.Edit)
+    else
+        listOf(Icons.Default.Share)
     var deleteDialog by remember { mutableStateOf(false) }
     var color by remember { mutableStateOf(Color.Black) }
     val animatedColor by animateColorAsState(targetValue = color)
+    val chats by vm.chats.collectAsState(initial = listOf())
+
 
     val scope = rememberCoroutineScope()
 
     DeleteConfirmationDialog(deleteDialog,
         onConfirmDelete =  {
             vm.deleteTeam(team.id)
-            //vm.removeTeam(team.id)
+            chats.find { it.teamId==team.id }?.let { vm.deleteChat(it.id) }
+            for (currentTeamPerson in teamPerson) {
+                if (currentTeamPerson.teamId==team.id) {
+                    vm.deleteTeamPerson(currentTeamPerson.id)
+                }
+            }
             deleteDialog = !deleteDialog } ,
         onCancelDelete =  {
             deleteDialog = !deleteDialog }
@@ -603,54 +611,6 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
                         )
                     }
                 }
-                /*
-                if (icon == Icons.Default.Share || icon == Icons.Default.Delete) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = icon.name,
-                        modifier = Modifier.clickable {
-                            when (icon) {
-                                Icons.Default.Share -> copyInviteLink(
-                                    context,
-                                    team.invitation_link
-                                )
-
-                                Icons.Default.Delete -> {
-                                    if (team.state != TeamState.Edit ){ deleteDialog = !deleteDialog }
-                                }
-                            }
-                        },
-                        tint = if (team.state == TeamState.Edit &&
-                            icon == Icons.Default.Edit
-                        )
-                            Color.Blue
-                        else Color.Black
-                    )
-                }
-                else {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = icon.name,
-                        modifier = Modifier.clickable {
-                            if (team.state == TeamState.Edit) {
-                                //vmE.updateTeam(team.id)
-                                vmE.updateTeam(team.id)
-                            } else {
-                                if(team.state == TeamState.Expanded && vm.teams.value.any { it.state == TeamState.Edit } == true){
-                                    snackBar()
-                                }
-                                else{
-                                    vm.setTeamState(team.id, TeamState.Edit)
-                                }
-                            }
-                        },
-                        tint = if (team.state == TeamState.Edit &&
-                            icon == Icons.Default.Edit
-                        )
-                            Color.Blue
-                        else Color.Black
-                    )
-                }*/
             }
         }
     }

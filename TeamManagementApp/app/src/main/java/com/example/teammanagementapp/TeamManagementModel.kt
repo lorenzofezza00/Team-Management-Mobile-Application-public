@@ -5,11 +5,9 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.util.Log
-import android.widget.ImageView
 import androidx.annotation.RequiresApi
-import com.bumptech.glide.Glide
-import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.example.teammanagementapp.models.AttachmentModel
+import com.example.teammanagementapp.models.ChatModel
 import com.example.teammanagementapp.models.CommentModel
 import com.example.teammanagementapp.models.MessageModel
 import com.example.teammanagementapp.models.NotificationModel
@@ -28,7 +26,6 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.firestore
 import com.google.firebase.storage.FirebaseStorage
-import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.storage.storage
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,6 +89,9 @@ class TeamManagementModel(val context: Context) {
 
     // teamRef
     private val teamRef = db.collection("Teams")
+
+    // chats
+    private val chatRef = db.collection("Chats")
 
     // utils
 
@@ -589,18 +589,31 @@ class TeamManagementModel(val context: Context) {
         awaitClose()
     }
 
-    fun addTeam(team: TeamModel) = callbackFlow {
+    fun getPersonByIdChat(personId: String) = callbackFlow<PersonModel> {
+        personRef
+            .document(personId)
+            .get()
+            .addOnSuccessListener { res ->
+                trySend(
+                    createMessage(res)
+                )
+            }
+        awaitClose()
+    }
+
+
+    fun addTeam(team: TeamModel) = callbackFlow<TeamModel?> {
         teamRef
             .document(team.id)
             .set(team)
             .addOnSuccessListener {
                 val id = team.id
                 Log.d(TAG, "teamSnapshot added with ID: $id")
-                trySend(id)
+                trySend(team)
             }
             .addOnFailureListener { e ->
                 Log.w(TAG, "Error adding message", e)
-                trySend("")
+                trySend(null)
             }
         awaitClose()
     }
@@ -626,6 +639,21 @@ class TeamManagementModel(val context: Context) {
             .delete()
             .addOnSuccessListener {
                 Log.d(TAG, "team deleted with ID: $it")
+                trySend(it)
+            }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Error deleting message", e)
+                trySend("")
+            }
+        awaitClose()
+    }
+
+    fun deleteChat(chatId: String) = callbackFlow {
+        chatRef
+            .document(chatId)
+            .delete()
+            .addOnSuccessListener {
+                Log.d(TAG, "chat deleted with ID: $it")
                 trySend(it)
             }
             .addOnFailureListener { e ->
@@ -747,7 +775,98 @@ class TeamManagementModel(val context: Context) {
         awaitClose { listener.remove() }
     }
 
+    // Chat management
+
+    fun getChats() = callbackFlow<List<ChatModel>> {
+        chatRef
+            .addSnapshotListener{
+                    r,e ->
+                if (r!=null){
+                    trySend(createMessage(r))
+                }
+            }
+        awaitClose()
+    }
+
+    fun createChat(chat: ChatModel) = callbackFlow {
+        chatRef
+            .document(chat.id)
+            .set(chat)
+            .addOnSuccessListener {
+                val id = chat.id
+                Log.d(TAG, "taskSnapshot added with ID: $id")
+                trySend(id)
+            }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Error adding message", e)
+                trySend("")
+            }
+        awaitClose()
+    }
+
+    fun updateChat(chat: ChatModel) = callbackFlow {
+        chatRef
+            .document(chat.id)
+            .update(chat.toMap())
+            .addOnSuccessListener {
+                Log.d(TAG, "Chat updated with ID: $it")
+                trySend(it)
+            }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Error updating message", e)
+                trySend("")
+            }
+        awaitClose()
+    }
+
     // Messages management
+    fun getMessages() = callbackFlow<List<MessageModel>> {
+        messageRef
+            .get()
+            .addOnSuccessListener { res ->
+                trySend(
+                    createMessage(res)
+                )
+            }
+        awaitClose()
+    }
+
+
+
+    fun getChatMessages(chatId: String) = callbackFlow<List<MessageModel>> {
+        messageRef
+            .whereEqualTo("chatId", chatId)
+            .orderBy("dateTime")
+            .addSnapshotListener{
+                    r,e ->
+                if (r!=null){
+                    trySend(createMessage(r))
+                }
+            }
+        awaitClose()
+    }
+
+
+
+
+    fun readChatMessage(message: MessageModel) = callbackFlow{
+        messageRef
+            .document(message.id)
+            .update(message.toMap())
+            .addOnSuccessListener {
+                Log.d(TAG, "Message read with ID: $it")
+                trySend(it)
+            }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Error reading message", e)
+                trySend("")
+            }
+        awaitClose()
+
+    }
+
+
+
     fun getMessageById(messageId: String) = callbackFlow<MessageModel> {
         messageRef
             .document(messageId)
@@ -853,6 +972,12 @@ class TeamManagementModel(val context: Context) {
 
     fun setCurrPriofile(value: List<PersonModel>, id: String){
         val cp = value.find { it.id == id }
+        if (cp != null){
+            _curr_profile.value = cp
+        }
+    }
+    fun setCurrPriofileByMail(value: List<PersonModel>, mail: String){
+        val cp = value.find { it.email == mail }
         if (cp != null){
             _curr_profile.value = cp
         }
