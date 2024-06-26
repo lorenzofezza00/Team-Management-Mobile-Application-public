@@ -479,11 +479,11 @@ fun TaskPreview( task:TaskModel,vm:TaskViewModel = viewModel(factory = Factory(L
         mutableStateOf(TeamManagementModel.TaskLayouts.Default)
     }
 
-    if (task.status!=TeamManagementModel.TaskState.BackLog && task.status!=TeamManagementModel.TaskState.Done && task.expirationDate < Timestamp.now()){
+    if (task.status!=TeamManagementModel.TaskState.BackLog && task.expirationDate < Timestamp.now()){
         if (task.recurrent){
             vm.activeTask(task)
         }
-        else{
+        else if (task.status!=TeamManagementModel.TaskState.Done){
             vm.setStatusValue(task, TeamManagementModel.TaskState.BackLog)
             vm.addToHistory(
                 task,
