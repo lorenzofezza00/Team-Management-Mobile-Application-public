@@ -73,6 +73,7 @@ import com.example.teammanagementapp.models.MessageModel
 import com.example.teammanagementapp.models.PersonModel
 import com.example.teammanagementapp.models.TeamPersonModel
 import com.google.firebase.Timestamp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -615,6 +616,7 @@ class ChatScreenViewModel(val model: TeamManagementModel): ViewModel() {
 
                 )
                 viewModelScope.launch {
+                    delay(1000)
                     readChatMessage(m).collect{  result ->
                         if(result.isNotNull()){
                             Log.d(ContentValues.TAG, "Message read successfully")
