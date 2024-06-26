@@ -809,8 +809,8 @@ class TeamManagementModel(val context: Context) {
             .document(chat.id)
             .update(chat.toMap())
             .addOnSuccessListener {
-                Log.d(TAG, "Chat updated with ID: $it")
-                trySend(it)
+                Log.d(TAG, "Chat updated with ID: ${chat.id}")
+                trySend(chat.id)
             }
             .addOnFailureListener { e ->
                 Log.w(TAG, "Error updating message", e)
