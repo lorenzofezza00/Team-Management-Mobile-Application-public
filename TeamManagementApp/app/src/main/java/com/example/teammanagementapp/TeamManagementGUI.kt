@@ -318,9 +318,8 @@ fun TopBar(
             if (navController.currentBackStackEntry?.destination?.route=="messages"){
                 IconButton(onClick = { /*TODO*/ }){
                     if(vmChatScreen.chatly == ChatLayouts.ChatListLayout){
-                        val image = vmChatScreen.getPersonalImage(currProfile)
                         ImagePic(
-                            Profile(id = "x", image = image), //Profile(id = "x", vmChatScreen.myName, stringToColor(vmChatScreen.myColor), null),
+                            Profile(id = "x", image = currProfile.image.toUri()), //Profile(id = "x", vmChatScreen.myName, stringToColor(vmChatScreen.myColor), null),
                             modifier = Modifier.size(64.dp)
                         )
                     }

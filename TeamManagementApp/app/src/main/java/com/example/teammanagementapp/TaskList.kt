@@ -1,6 +1,7 @@
 package com.example.teammanagementapp
 
 import android.content.ContentValues
+import android.content.ContentValues.TAG
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
@@ -92,6 +93,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.teammanagementapp.models.PersonModel
 import com.example.teammanagementapp.models.TaskActionModel
 import com.example.teammanagementapp.models.TaskModel
+import com.example.teammanagementapp.models.TaskPersonModel
 import com.example.teammanagementapp.models.TaskStateModel
 import com.example.teammanagementapp.models.TeamModel
 import com.example.teammanagementapp.searchbar.SearchBarSample
@@ -140,7 +142,24 @@ class TaskScreenViewModel(val model:TeamManagementModel): ViewModel() {
         expanded = value
     }
 
-    fun add(teamId:String, teamName: String){
+    fun addNewAssignee(task: TaskModel, nickname: String) {
+        val person = TaskPersonModel(
+            UUID.randomUUID().toString(),
+            task.id,
+            nickname,
+        )
+        viewModelScope.launch {
+            model.addTaskPerson(person).collect { result ->
+                if (result.isNotEmpty()) {
+                    Log.d(TAG, "assignes added successfully")
+                } else {
+                    Log.w(TAG, "Error updating task")
+                }
+            }
+        }
+    }
+
+    fun add(teamId:String, teamName: String, personModel: PersonModel){
         val task = TaskModel(
             id = UUID.randomUUID().toString(),
             teamId = teamId,
@@ -152,6 +171,7 @@ class TaskScreenViewModel(val model:TeamManagementModel): ViewModel() {
             model.addTask(task).collect { result ->
                 if (result.isNotEmpty()) {
                     Log.d(ContentValues.TAG, "Task added successfully")
+                    addNewAssignee(task, personModel.id)
                     setExpandedSection(TeamManagementModel.TaskState.BackLog.ordinal)
                 } else {
                     Log.w(ContentValues.TAG, "Error creating task")
@@ -328,6 +348,7 @@ fun TeamTaskList(teamId: String = "DrIBjsezrcmk7x0Vf7Ie", action: Actions, vm: T
     println(tasks)
     val teamTasks =tasks.filter { it.teamId==teamId }
     println("TEAM TASK"+teamTasks)
+    val me by vm.curr_profile.collectAsState()
 
     Column(modifier = Modifier
         .fillMaxSize()
@@ -349,7 +370,7 @@ fun TeamTaskList(teamId: String = "DrIBjsezrcmk7x0Vf7Ie", action: Actions, vm: T
             Spacer(modifier = Modifier.weight(1f))
             FloatingActionButton(
                 shape = CircleShape,
-                onClick = { vm.add(teamId, teamName = teamDetail.name) },
+                onClick = { vm.add(teamId, teamName = teamDetail.name, me) },
                 containerColor = Color(0xFFE5EBEF),
             ) {
                 Icon(imageVector = Icons.Default.Add, contentDescription = "New task")
