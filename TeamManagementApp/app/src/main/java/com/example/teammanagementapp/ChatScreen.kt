@@ -441,12 +441,6 @@ class ChatScreenViewModel(val model: TeamManagementModel): ViewModel() {
     }
 
     fun completeChats(chats: List<ChatModel>, curr_profile: PersonModel) {
-        teams.value.forEach {
-            println("TEAMMMMMMMMMMMM ${it.name}")
-            if(!existChat(it, chats, curr_profile)){
-                addChat(it, curr_profile)
-            }
-        }
         vmInizialized = true
     }
 

@@ -101,6 +101,7 @@ fun TeamsBody(
     val oldSize = remember { mutableStateOf(-1) }
     var newTeamDialog = vmT.newTeamDialog.collectAsState()
     var joinTeamDialog = vmT.joinTeamDialog.collectAsState()
+    val chat by vmT.chats.collectAsState(initial = listOf())
 
     if (newTeamDialog.value == false) {
         LaunchedEffect(key1 = teams.size) {
@@ -165,7 +166,7 @@ fun TeamsBody(
     if (joinTeamDialog.value == true && id != null) {
         val teamName = vmT.getTeams().collectAsState(initial = listOf()).value.find { it.id == id }?.name //teams.find { it.id ==  id}?.name
         if (teamName != null){
-            JoinTeam(vmT, teamName, { vmT.joinTeam(id, curr_profile.id) })
+            JoinTeam(vmT, teamName, { vmT.joinTeam(id, curr_profile.id, chat.find { it.name==teamName }) })
         }
     }
     val link = vmT.qrDialog.value
@@ -593,7 +594,7 @@ fun SettingsRow(snackBar: () -> Unit, vm: TeamsViewModel = viewModel(), team: Te
                             modifier = Modifier.clickable {
                                 if (team.state == TeamState.Edit) {
                                     //vmE.updateTeam(team.id)
-                                    vmE.updateTeam(team.id)
+                                    vmE.updateTeam(team.id, chats.find { it.teamId==team.id })
                                 } else {
                                     if(team.state == TeamState.Expanded && vm.teams.value.any { it.state == TeamState.Edit } == true){
                                         snackBar()

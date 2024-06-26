@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.viewModelScope
 import co.yml.charts.common.extensions.isNotNull
+import com.example.teammanagementapp.models.ChatModel
 import com.example.teammanagementapp.models.TeamModel
 import com.example.teammanagementapp.models.TeamPersonModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +48,38 @@ class EditTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
         }
     }*/
 
-    fun updateTeam( id: String ) {
+    fun updateChat(chat: ChatModel) = model.updateChat(chat)
+
+
+    fun updateChatMembers(chat: ChatModel, teamPersonList:List<TeamPersonModel>){
+        val members = mutableListOf<String>()
+        teamPersonList.forEach {
+            members.add(it.personId)
+        }
+
+        val updatedChat = ChatModel(
+            id = chat.id,
+            members = members.toList(),
+            name = chat.name,
+            teamId = chat.teamId,
+            lastMessageId = chat.lastMessageId,
+            lastModification = chat.lastModification,
+            isGroupChat = chat.isGroupChat,
+            profileImage = chat.profileImage,
+        )
+
+        viewModelScope.launch {
+            updateChat(updatedChat).collect{ result ->
+                if(result.isNotNull()){
+                    Log.d(ContentValues.TAG, "Chat updated successfully")
+                } else {
+                    Log.w(ContentValues.TAG, "Error updating chat")
+                }
+            }
+        }
+    }
+
+    fun updateTeam( id: String, chat: ChatModel? ) {
         Log.d("id", id)
         val teamModel = TeamModel(
             id,
@@ -79,6 +111,9 @@ class EditTeamViewModel(model: TeamManagementModel) : BaseTeamViewModel(model) {
                     model.deleteTeamPerson(currentTeamPerson.id).collect { result ->
                         if (result.isNotNull()) {
                             Log.d(ContentValues.TAG, "TeamPerson deleted successfully")
+                            if (chat != null) {
+                                updateChatMembers(chat, teamPersonList = teamPersonList)
+                            }
                         } else {
                             Log.w(ContentValues.TAG, "Error deleting teamPerson")
                         }

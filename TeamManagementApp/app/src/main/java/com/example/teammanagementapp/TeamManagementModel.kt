@@ -638,8 +638,8 @@ class TeamManagementModel(val context: Context) {
             .document(teamId)
             .delete()
             .addOnSuccessListener {
-                Log.d(TAG, "team deleted with ID: $it")
-                trySend(it)
+                Log.d(TAG, "team deleted with ID: $teamId")
+                trySend(teamId)
             }
             .addOnFailureListener { e ->
                 Log.w(TAG, "Error deleting message", e)
@@ -653,8 +653,8 @@ class TeamManagementModel(val context: Context) {
             .document(chatId)
             .delete()
             .addOnSuccessListener {
-                Log.d(TAG, "chat deleted with ID: $it")
-                trySend(it)
+                Log.d(TAG, "chat deleted with ID: $chatId")
+                trySend(chatId)
             }
             .addOnFailureListener { e ->
                 Log.w(TAG, "Error deleting message", e)
@@ -699,8 +699,8 @@ class TeamManagementModel(val context: Context) {
             .document(teamPersonId)
             .delete()
             .addOnSuccessListener {
-                Log.d(TAG, "teamPerson deleted with ID: $it")
-                trySend(it)
+                Log.d(TAG, "teamPerson deleted with ID: $teamPersonId")
+                trySend(teamPersonId)
             }
             .addOnFailureListener { e ->
                 Log.w(TAG, "Error deleting message", e)

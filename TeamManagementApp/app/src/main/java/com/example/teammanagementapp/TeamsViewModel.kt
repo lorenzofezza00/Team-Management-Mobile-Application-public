@@ -150,7 +150,40 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
 
     fun getPerson() = model.getPersons()
     fun setCurrProfile(profiles: List<PersonModel>, id: String) = model.setCurrPriofile(profiles, id)
-    fun joinTeam(teamId: String, personId: String) {
+
+    fun updateChat(chat: ChatModel) = model.updateChat(chat)
+
+
+    fun updateChatMembers(chat: ChatModel, teamPerson:TeamPersonModel){
+        val members = mutableListOf<String>()
+        chat.members.forEach {
+            members.add(it)
+        }
+        members.add(teamPerson.personId)
+
+        val updatedChat = ChatModel(
+            id = chat.id,
+            members = members,
+            name = chat.name,
+            teamId = chat.teamId,
+            lastMessageId = chat.lastMessageId,
+            lastModification = chat.lastModification,
+            isGroupChat = chat.isGroupChat,
+            profileImage = chat.profileImage,
+        )
+
+        viewModelScope.launch {
+            updateChat(updatedChat).collect{ result ->
+                if(result.isNotNull()){
+                    Log.d(ContentValues.TAG, "Chat updated successfully")
+                } else {
+                    Log.w(ContentValues.TAG, "Error updating chat")
+                }
+            }
+        }
+    }
+
+    fun joinTeam(teamId: String, personId: String, chat: ChatModel?) {
         val teamPersonId = UUID.randomUUID().toString()
         val teamPerson = TeamPersonModel(id = teamPersonId, personId = personId, teamId = teamId, role = Role.ProjectManager.name)
 
@@ -158,6 +191,9 @@ class TeamsViewModel(val model: TeamManagementModel) : ViewModel() {
             model.addTeamPerson(teamPerson).collect { result ->
                 if (result.isNotEmpty()) {
                     Log.d(ContentValues.TAG, "TeamPerson successfully added")
+                    if (chat != null) {
+                        updateChatMembers(chat, teamPerson)
+                    }
                 } else {
                     Log.w(ContentValues.TAG, "Error adding teamPerson")
                 }
